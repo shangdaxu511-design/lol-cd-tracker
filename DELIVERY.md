@@ -49,7 +49,7 @@
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| `acceptance.html` | — | 12 项手动验收清单，可勾选、进度存 `localStorage`、支持打印 / 存 PDF。A 组本机 8 项；**B 组 4 项各含操作步骤 / 预期结果 / 实测记录框**（阶段 13 升级） |
+| `acceptance.html` | — | 13 项手动验收清单，可勾选、进度存 `localStorage`、支持打印 / 存 PDF。A 组本机 8 项；**B 组 5 项各含操作步骤 / 预期结果 / 实测记录框**（阶段 13 升级，阶段 17 追加 1 项实机检查） |
 | `RELEASE.md` | — | 阶段 13 发行说明：三步用 CI 拿到 exe、工作流解读、失败排查 |
 | `.github/workflows/build.yml` | — | GitHub Actions 云构建，`--bundles none` 只出免安装 exe |
 | `BUILD.md` | 4.0 KB | 构建实测结论、环境矩阵、真实日志、恢复步骤、未构建期间的可运行替代 |
@@ -77,7 +77,7 @@ LOL-CD-Tracker/
 ├─ hud-preview.html        51.3 KB   单文件回归基线
 ├─ quickref.html            7.5 KB   键位速查卡（A4）
 ├─ architecture.html       13.7 KB   可视化架构图
-├─ acceptance.html          8.3 KB   12 项验收清单
+├─ acceptance.html          8.3 KB   13 项验收清单
 ├─ dist/
 │  ├─ index.html           12.8 KB
 │  ├─ style.css            10.1 KB

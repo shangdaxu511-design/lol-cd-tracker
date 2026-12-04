@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LOL CD Tracker · 12 项手动验收清单</title>
+<title>LOL CD Tracker · 13 项手动验收清单</title>
 <style>
 @page { size: A4 portrait; margin: 12mm; }
 *{box-sizing:border-box}
@@ -60,20 +60,20 @@ footer{margin-top:16px;padding-top:8px;border-top:1px solid #dde5ee;color:#7a889
     <button class="ghost" onclick="window.print()">打印 / 存为 PDF</button>
   </div>
 
-  <h1>LOL CD Tracker · 12 项手动验收清单</h1>
+  <h1>LOL CD Tracker · 13 项手动验收清单</h1>
   <div class="sub">依据《设计全过程归档》README 的 12 项清单，按本工程实际拆分为「本机已验证」与「需 Windows 实机」两组 · B 组每项附操作步骤 / 预期结果 / 实测记录框 · 进度自动保存在本机 · 2026-12-04</div>
 
   <div class="bar">
-    <span id="count">0 / 12</span>
+    <span id="count">0 / 13</span>
     <div class="track"><i id="fill"></i></div>
-    <span id="noteCount">实机记录 0 / 4</span>
+    <span id="noteCount">实机记录 0 / 5</span>
     <span style="font-size:10px;color:#5b6b80">绿色 = 已勾选</span>
   </div>
 
   <h2>A 组 · 本机已验证（浏览器 / 无头浏览器 / Node 数据层，共 8 项）</h2>
   <div id="localGroup"></div>
 
-  <h2>B 组 · 需 Windows 实机（共 4 项 · 每项含 SOP 与实测记录）</h2>
+  <h2>B 组 · 需 Windows 实机（共 5 项 · 每项含 SOP 与实测记录）</h2>
   <div id="realGroup"></div>
 
   <div class="note warn">B 组必须在装好 LoL 的 Windows 机器上、以管理员权限运行 exe 后实测。归档特别强调三项重点：<b>鼠标点击能穿透 HUD</b>、<b>裸按 Q 正常放技能且 Alt+Q 只触发标记</b>、<b>切屏 / 休眠后计时精度不累加误差</b>。若 LoL 以管理员运行而插件不是，UIPI 会让热键失效。</div>
@@ -85,7 +85,9 @@ footer{margin-top:16px;padding-top:8px;border-top:1px solid #dde5ee;color:#7a889
   <div class="note">修复记录（2026-12-04 18:30）：交付后实测发现浏览器回退通道把键位表 key（<code>t1~t5</code> / <code>mQ~mF</code>）直接当作命令 action，导致 <code>Alt+1~5</code> 切换目标与 <code>Alt+Q/W/E/R/D/F</code> 标记技能静默失效。已修正为统一协议映射，并用 Edge CDP 真实按键复现：<code>Alt+2 → 2 号</code>、<code>Alt+3 → 3 号</code>、<code>Alt+Q</code> 标记出 10s 倒计时、点击行亦可切换目标。用户复测已确认正常。</div>
 
   <div class="note"><b>阶段 16 更新：</b>默认改为极简单英雄（1 行 6 格 / 8 键 / 360 × 96 窗口），A 组已按新形态改写；点「切回完整 5 人版」可验证原有 5 行 30 格与全部辅助功能（±5s、置就绪、一键清空、局内换技能等）。</div>
-  <footer><span>LOL CD Tracker · 12 项手动验收清单</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
+
+  <div class="note"><b>阶段 17 追加（第 13 项 · B 组）：</b>实机反馈「按 Q 和 R 没有变化，其他正常」。定位为显示反馈问题（阿狸 Q 官方 CD 恒 7s、R 是 2 层充能按一下仍显示「就绪」），已加每次标记的闪烁反馈、充能主数字显示 1/2、零 CD 警告日志与热键单一注册。为<b>不破坏已保存的勾选与记录索引</b>，本项追加在清单末尾，前 12 项编号保持不变。</div>
+  <footer><span>LOL CD Tracker · 13 项手动验收清单</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
 </div>
 
 <script>
@@ -136,7 +138,17 @@ var ITEMS = [
      '让 LoL 以管理员运行，分别用普通权限与管理员权限启动插件，对比 Alt+ 热键是否生效。',
      '检查 %APPDATA%/lol-cd/ 下是否生成 profile.json / 数据表 / log.json。'
    ],
-   expect:'exe 免安装可运行；DPI 自适应定位正确；仅当两端权限对齐（UIPI）时全局热键生效；配置与日志正常落盘。'}
+   expect:'exe 免安装可运行；DPI 自适应定位正确；仅当两端权限对齐（UIPI）时全局热键生效；配置与日志正常落盘。'},
+  {g:'real', t:'阶段 17 · 按 Q / R 有可见反馈，日志可判别热键',
+   m:'每次标记那一格闪一下白蓝光（420ms）；阿狸 R 等充能技能还有可用层数时主数字显示 1/2；官方 CD 为 0 的技能写 warn 日志；切回完整版看「操作日志」可确认热键是否到达。',
+   steps:[
+     '用新 exe 进入对局，按一次 Alt+Q，确认 Q 格出现 7s 并闪一下白蓝光；再按一次，数字仍是 7s 但会重新闪一下。',
+     '按一次 Alt+R，确认 R 格主数字从 2/2 变为 1/2（而不是仍显示「就绪」），且同样有闪烁反馈。',
+     '按 Alt+Z 撤销、Alt+X 退出，确认这两个键仍正常。',
+     '切回完整 5 人版，按一次 Alt+Q 后查看右侧「操作日志」是否出现「标记 目标1 Q → 7.0s」；有该行即热键正常，没有则说明组合被占用。',
+     '若热键被占用：按 Alt+X 退出重开，点「键位」把标记 Q / 标记 R 换成未占用字母，保存后复测。'
+   ],
+   expect:'Q / R 不再出现「按了像没反应」；充能技能显示 1/2 且层数耗尽后转倒计时；日志可判别热键是否到达；改键后无需重新下载 exe 即可生效。'}
 ];
 var KEY = 'lolcd.acceptance';
 var NOTEKEY = 'lolcd.acceptance.notes';
@@ -183,12 +195,12 @@ function render() {
 }
 function update() {
   var n = Object.keys(saved).filter(function (k) { return saved[k]; }).length;
-  document.getElementById('count').textContent = n + ' / 12';
-  document.getElementById('fill').style.width = (n / 12 * 100) + '%';
+  document.getElementById('count').textContent = n + ' / 13';
+  document.getElementById('fill').style.width = (n / 13 * 100) + '%';
   var m = Object.keys(notes).filter(function (k) {
     return notes[k] && String(notes[k]).trim();
   }).length;
-  document.getElementById('noteCount').textContent = '实机记录 ' + m + ' / 4';
+  document.getElementById('noteCount').textContent = '实机记录 ' + m + ' / 5';
 }
 document.addEventListener('change', function (e) {
   var i = e.target.dataset && e.target.dataset.i;

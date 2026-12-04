@@ -46,7 +46,7 @@ lol-cd-tracker/
 ├─ .gitignore                  push 到 GitHub 时排除 node_modules / target / zip
 ├─ quickref.html             A4 打印友好键位速查卡 + 使用说明
 ├─ architecture.html         可视化架构图
-├─ acceptance.html           12 项手动验收清单（可勾选；B 组含 SOP 与实测记录框）
+├─ acceptance.html           13 项手动验收清单（可勾选；B 组含 SOP 与实测记录框）
 ├─ hud-preview.html          自包含浏览器预览版（回归基线）
 ├─ scripts/
 │  └─ fetch-dd.mjs           构建期数据拉取（Node 18+ 原生 fetch，零第三方依赖）
@@ -320,9 +320,12 @@ Error failed to get cargo metadata: program not found
 | `dist/app.js` | ① `state.flashUntil` + `updateHUD()` 给每次标记的格子加 `.flash`（420ms），即使秒数不变也能确认按键生效；② 充能技能 `available > 0` 时主数字直接显示 `剩余层/总层`（按一下 `2/2 → 1/2`），进度条改用「下一层恢复进度」；③ 官方 CD 为 0 的技能（如艾希 Q）写 warn 日志，说明 0.5s 兜底与手动覆盖入口；④ 热键**只在 hydrate 之后注册一次**，消除「启动注册 + 恢复存档再注册」导致 Rust 侧两个热键线程互相踢掉的竞态；⑤ 注册失败列表写回 `state.hotkeyFailed`，「键位」页可标红提示，告警文案改用中文动作名 |
 | `dist/style.css` | 新增 `.sk.flash` / `@keyframes markflash`（白蓝描边 + 轻微放大） |
 | `quickref.html` | 新增第六节「按 Q / R 好像没变化？先看这 3 条」：闪一下反馈、官方 CD 为 0 的英雄清单、切回完整版看操作日志判别热键是否到达、被占用时改键（**不用重新下载 exe**） |
+| `acceptance.html` | 追加第 13 项（B 组「阶段 17 · 按 Q / R 有可见反馈，日志可判别热键」），含 5 步操作与预期结果；新项放在 `ITEMS` 末尾以保留原 12 项索引 |
 
 **零下载急救**：`Alt+X` 退出并重开（`inGame` 不持久化，「键位」按钮恢复可见）→ 点「键位」把「标记 Q / 标记 R」改成未被占用的字母 → 保存即重新注册生效。判别热键是否到达：切回完整 5 人版，按一次 `Alt+Q` 后「操作日志」应出现「标记 目标1 Q → 7.0s」。
 
 **验证**（Edge CDP 真实按键，13 项全 PASS）：默认 1 行 6 格 / 8 键、`Alt+Q → 7s` 且出现 `flash`、420ms 后自动消失、再按一次数字仍 7s 但重新闪、`Alt+R → 1/2` 且有 flash 与充能日志、`Alt+Z` / `Alt+X` 回归正常、艾希 Q 写 warn 日志、完整版 ↔ 极简版 `5 行 / 1 行`；4 个 JS/MJS `node --check` 通过。本次**未改 Rust**（降低 CI 编译风险），原生侧行为不变。
 
 **注意**：已下载的旧 exe 不含本次改动；需重新推送一次触发 CI 重构建并重新下载。
+
+**验收清单**：`acceptance.html` 由 12 项扩为 13 项（B 组 4 → 5 项），进度计数与记录框计数同步改为 13 / 5。为**不破坏用户已保存的勾选与实测记录索引**，新项严格追加在 `ITEMS` 数组末尾，原 12 项编号不变。Edge `--dump-dom` 验证：13 个条目、5 个 SOP、计数 `0 / 13` 与 `实机记录 0 / 5` 均正确，内联脚本 `node --check` 通过。

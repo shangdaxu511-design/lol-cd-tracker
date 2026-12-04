@@ -263,3 +263,23 @@ Error failed to get cargo metadata: program not found
 **验证**（真实 Edge / CDP）：验收页 12 项、4 个 SOP、4 个记录框、首项 5 条步骤；勾选写入 `lolcd.acceptance`、记录写入 `lolcd.acceptance.notes`、重渲染后记录不丢、`clearAll()` 复位；A 组保持 `label` 整行可点、B 组改 `div` 避免与输入框冲突。workflow 无 tab、缩进全偶数、关键字段齐全；4 个 JS/MJS 与 2 个 JSON 语法全通过。
 
 **剩余动作在你侧**：按 `RELEASE.md` 把工程推到 GitHub 触发构建并下载 exe；随后用 `acceptance.html` B 组完成 Windows 实机 4 项验收。本机 `BUILD.md` 第四节的工具链路径依然有效，两条路产出同一个二进制。
+
+---
+
+## 十三、阶段 15 · 退出通道闭环（2026-12-04）
+
+用户实机反馈：原生 exe 启动后**没有关闭按钮**。排查确认 `tauri.conf.json` 的窗口是 `decorations:false` + `skipTaskbar:true` + `WS_EX_TRANSPARENT` 鼠标穿透，而 `DEFAULT_KEYS` 与 `CD.command` **完全没有 exit 动作**——属设计漏项；此前只在浏览器里回归（直接关标签页即可），未暴露。
+
+修复：
+
+| 文件 | 改动 |
+| --- | --- |
+| `dist/data.js` | 新增 `exit:'X'` 与 `KEY_LABELS.exit='退出程序'`；旧存档经 `Object.assign({}, DEFAULT_KEYS, ...)` 自动补齐 |
+| `dist/app.js` | `Bridge.exit()` → 原生 `invoke('exit_app')`、浏览器回退给提示；`CD.command` 新增 `case 'exit'`，且 `exit` **不受 `modalOpen` 屏蔽** |
+| `src-tauri/src/main.rs` | 新增 `#[tauri::command] fn exit_app()`，用 `std::process::exit(0)` 终止进程并注册进 `generate_handler!`，不依赖额外 allowlist |
+| `quickref.html` | 键位表加 <kbd>Alt+X</kbd>，补「原生窗口没有关闭按钮」说明 |
+| `关闭插件.bat` | 新增兜底：`taskkill /f /im lol-cd-tracker.exe`，供热键失效或旧版 exe 使用 |
+
+**验证**：Edge CDP 派发真实按键 —— `state.hotkeys.exit='X'`、`commandFor('exit')={"action":"exit"}`、`Alt+2 → 2 号` 回归正常、`Alt+X` 触发退出命令、模态框打开时 exit 仍可执行；`node --check` 通过。Rust 侧本机无 cargo，仅做静态检查（大括号平衡 / command 注册），**编译验证由 CI 完成**。
+
+**注意**：已下载的旧 exe 不含此修复，可一直用 `关闭插件.bat` 关闭；要拿到带 <kbd>Alt+X</kbd> 的版本，需重新推送一次，push 会自动触发 CI 重构建（本次改动含 `dist/app.js` 与 `src-tauri/src/main.rs`，不在 `paths-ignore` 内）。

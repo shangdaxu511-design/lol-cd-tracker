@@ -50,3 +50,9 @@
 ## 归档副本说明
 
 阶段 13 已把第七章与阶段 13 记录同步到英文名副本 `DESIGN-PROCESS`（`https://www.workbuddy.cn/space/d/aGzrscbTdDbbenDCgzWTTY`），两份在线文档恢复逐字一致，不再存在「哪份是最新」的歧义；此前「副本保持冻结」的表述以本次同步为准。本文件仍是迁移包内的离线进展快照。
+
+## 阶段 15 · 退出通道闭环
+
+exe 由 CI 产出并下载后，用户实机发现原生窗口「只能打开、没有关闭按钮」。根因：`decorations:false` + `skipTaskbar:true` + 鼠标穿透的组合下，`DEFAULT_KEYS` / `CD.command` 完全没有退出动作（此前只在浏览器回归，关标签页即可，未暴露）。已补 `Alt+X`：前端 `Bridge.exit()` → Rust `exit_app`（`std::process::exit(0)`）、`CD.command` 新增不受 `modalOpen` 屏蔽的 `exit` 分支、`quickref.html` 补说明，并新增 `关闭插件.bat`（taskkill 兜底）。Edge CDP 真实按键验证：`exit` 键位与映射正确、`Alt+2` 回归正常、`Alt+X` 生效、模态框打开时仍可退出。Rust 侧本机无 cargo，编译由 CI 验证。
+
+**旧 exe 不含此热键**，用 `关闭插件.bat` 关闭；重新推送一次即可触发 CI 产出带 `Alt+X` 的新版。

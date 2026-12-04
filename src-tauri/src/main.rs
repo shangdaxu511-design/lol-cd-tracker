@@ -96,6 +96,15 @@ fn set_click_through(on: bool, window: Window) -> Result<(), String> {
     set_window_mode(if on { "overlay".into() } else { "interactive".into() }, window)
 }
 
+/// 退出程序（阶段 15）：原生窗口无边框、跳过任务栏、鼠标穿透，
+/// 没有可见的关闭按钮，必须由热键 Alt+X 显式触发退出。
+/// 用 std::process::exit 而非 window.close，避免因 skipTaskbar / 透明窗口
+/// 导致关闭后进程残留；不依赖任何额外 allowlist 权限。
+#[tauri::command]
+fn exit_app() {
+    std::process::exit(0);
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -108,7 +117,8 @@ fn main() {
             register_hotkeys,
             set_window_mode,
             place_window,
-            set_click_through
+            set_click_through,
+            exit_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

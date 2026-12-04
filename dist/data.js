@@ -67,13 +67,13 @@ window.CD = (function () {
   const DEFAULT_KEYS = {
     t1:'1',t2:'2',t3:'3',t4:'4',t5:'5',
     mQ:'Q',mW:'W',mE:'E',mR:'R',mD:'D',mF:'F',
-    undo:'Z',minus:'-',plus:'=',ready:'0',reset:'F12',config:'P',swap:'S',hide:'\\'
+    undo:'Z',minus:'-',plus:'=',ready:'0',reset:'F12',config:'P',swap:'S',hide:'\\',exit:'X'
   };
   const KEY_LABELS = {
     t1:'选目标 1',t2:'选目标 2',t3:'选目标 3',t4:'选目标 4',t5:'选目标 5',
     mQ:'标记 Q',mW:'标记 W',mE:'标记 E',mR:'标记 R',mD:'标记 D',mF:'标记 F',
     undo:'撤销',minus:'−5 秒',plus:'+5 秒',ready:'手动置就绪',reset:'一键清空',
-    config:'阵容配置',swap:'局内换技能',hide:'隐藏 HUD'
+    config:'阵容配置',swap:'局内换技能',hide:'隐藏 HUD',exit:'退出程序'
   };
   const KEYS_ALL = ['Q','W','E','R','D','F'];
   const MS = [

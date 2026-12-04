@@ -86,6 +86,15 @@ const Bridge = {
     const st = $('#stHealth'); if (st) st.className = 'stat warn';
     log('[' + kind + '] ' + msg, null, 'error');
   },
+  /* 阶段 15：退出程序。原生窗口无边框 / 跳过任务栏 / 鼠标穿透，
+     既没有 × 也没有任务栏图标，必须由 Alt+X 显式退出。
+     浏览器预览版没有可退出的进程，只给提示。 */
+  async exit() {
+    if (Tauri.present && Tauri.invoke) {
+      try { await Tauri.invoke('exit_app'); return; } catch (e) {}
+    }
+    log('浏览器预览版请直接关闭标签页；原生版用 Alt+X 退出', null, 'info');
+  },
   async setClickThrough(on) {
     if (Tauri.present && Tauri.invoke) {
       try { await Tauri.invoke('set_click_through', {on: on}); } catch (e) {}
@@ -183,11 +192,12 @@ CD.bind(state);   /* 数据层与状态绑定 */
 /* ---------- 命令分发（前后端统一协议） ----------
    Rust 侧 emit("cd-command", payload) 与浏览器热键都走这里。
    payload: {action, index?, key?}
-   action: target | mark | undo | minus | plus | ready | reset | config | swap | hide
+   action: target | mark | undo | minus | plus | ready | reset | config | swap | hide | exit
 ------------------------------------------------ */
 CD.command = function (p) {
   if (!p || !p.action) return;
-  if (state.modalOpen) return;   /* 阶段 9：模态框打开时屏蔽全局热键，避免穿透到输入框 */
+  /* exit 始终可用：无边框窗口没有关闭按钮，即使配置弹窗打开也必须能退出 */
+  if (state.modalOpen && p.action !== 'exit') return;   /* 阶段 9：模态框打开时屏蔽其余全局热键，避免穿透到输入框 */
   switch (p.action) {
     case 'target':
       state.target = clamp(p.index, 0, 4);
@@ -204,6 +214,7 @@ CD.command = function (p) {
       state.hidden = !state.hidden;
       $('#hud').style.visibility = state.hidden ? 'hidden' : 'visible';
       log(state.hidden ? '隐藏 HUD' : '显示 HUD'); break;
+    case 'exit':   Bridge.exit(); break;
   }
 };
 
@@ -739,7 +750,7 @@ function keyCandidates(e) {
 function commandFor(a) {
   if (/^t[1-5]$/.test(a)) return {action: 'target', index: Number(a[1]) - 1};
   if (/^m[QWERDF]$/.test(a)) return {action: 'mark', key: a[1]};
-  return {action: a};   /* undo / minus / plus / ready / reset / config / swap / hide 与协议同名 */
+  return {action: a};   /* undo / minus / plus / ready / reset / config / swap / hide / exit 与协议同名 */
 }
 
 /* ---------- 演示态预置计时器 ---------- */

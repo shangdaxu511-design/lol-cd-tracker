@@ -65,3 +65,11 @@ exe 由 CI 产出并下载后，用户实机发现原生窗口「只能打开、
 `quickref.html`、`acceptance.html`、README / DELIVERY / PROGRESS 已同步；两份在线归档追加阶段 16 记录。Edge CDP 真实按键验证：`rows=1/cells=6`、8 键、`Alt+Q → 7s`、`Alt+Z → 就绪`、`Alt+2` 失效、`Alt+X` 可退出、双向模式切换 `rows=5/1`。Rust 侧由 CI 编译验证。
 
 **用户侧剩余动作**：重新推送一次 → CI 重构建 → 重新下载 exe → 用 `acceptance.html` 完成 B 组 4 项实机验收。阶段化推进到此收尾，不再新开阶段。
+
+## 阶段 17 · 「按 Q / R 没变化」定位与修复
+
+用户实机反馈后按约定先诊断、再提 4 问；答案：按住 Alt 组合、顶栏绿色「正常」、英雄为默认阿狸、选择「改键急救 + 同时改代码」。由「绿色正常」排除热键被占用，Edge CDP 真按键证明 `Alt+Q` / `Alt+R` 均写入计时器 → 根因收敛为**显示反馈**：阿狸 Q 恒 7s、R 是 2 层充能（按一下仍「就绪」），只有 W/E/D/F 秒数各异，故 Q / R 看着像没反应。
+
+落地：`app.js` 加 `state.flashUntil` + `.flash` 420ms 闪烁、充能主数字显示 `1/2`、零 CD 技能写 warn、热键只在 hydrate 后注册一次、失败列表写回 `state.hotkeyFailed`；`style.css` 加 `markflash`；`quickref.html` 加第六节排查指南（含零下载改键法与「切回完整版看日志」判别法）。Edge CDP **13 项全 PASS**，4 个 JS/MJS 语法通过，Rust 未改。
+
+**用户侧剩余动作**：重新推送一次 → CI 重构建 → 重新下载 exe；在此之前可用零下载改键法先恢复 Q / R 的可感知反馈。阶段化推进继续，停在阶段 17 第 3 步提问。

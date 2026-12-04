@@ -80,6 +80,12 @@ a{color:var(--accent2)}
 .sk[data-state="just"]::after{content:'✓';color:var(--just)}
 .sk.empty::after{content:none}
 @keyframes pulse{50%{opacity:.62}}
+/* 阶段 17：每次标记给一次可见反馈，解决「秒数没变 = 以为按键没反应」 */
+.sk.flash{animation:markflash .42s ease-out;z-index:1}
+@keyframes markflash{
+  0%{box-shadow:0 0 0 2px var(--accent2),0 0 16px rgba(139,208,255,.8);transform:scale(1.07)}
+  100%{box-shadow:none;transform:scale(1)}
+}
 .hud-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);
   font-size:10px;color:var(--dim);background:rgba(6,11,18,.5)}
 .hud-foot .key{font-family:var(--mono);color:var(--accent2);background:rgba(89,169,255,.1);border:1px solid var(--line);border-radius:3px;padding:1px 5px}

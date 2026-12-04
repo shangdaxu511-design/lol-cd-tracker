@@ -71,7 +71,8 @@ const Bridge = {
       try {
         const failed = await Tauri.invoke('register_hotkeys', {keys: keys});
         if (failed && failed.length) {
-          Bridge.report('hotkey', '以下热键被系统/游戏占用：' + failed.join('、'));
+          Bridge.report('hotkey', '以下热键被系统/游戏占用，请到「键位」改键：' +
+            failed.map(k => (window.KEY_LABELS && KEY_LABELS[k]) || k).join('、'));
           return failed;
         }
       } catch (e) { Bridge.report('hotkey', '热键注册调用失败'); }
@@ -198,6 +199,7 @@ const state = {
   scale: LS.get('scale', 100),
   justUntil: {},
   prevRemaining: {},
+  flashUntil: {},                /* 阶段 17：每次标记给格子一次可见的「按键已生效」反馈 */
   logEntries: LS.get('log', []),
   degraded: false,
   hotkeyFailed: []
@@ -273,6 +275,12 @@ function mark(si, key) {
   const s = state.slots[si];
   if (!s.champ) { log('目标 ' + (si + 1) + ' 未配置英雄'); return; }
   const cd = effectiveCD(s, key), now = Date.now(), max = chargeMax(s, key);
+  /* 阶段 17：官方 CD 为 0 的技能（如艾希 Q）只会得到 0.5s 兜底，看起来像「没反应」。
+     这里写明原因并照常给出按键反馈，避免用户以为热键坏了。 */
+  if (!isFinite(cd) || cd < 1) {
+    log('目标' + (si + 1) + ' ' + key + ' 的官方 CD 为 0，仅按 0.5s 兜底计时；可在完整版「单技能覆盖」填真实秒数', null, 'warn');
+  }
+  state.flashUntil[si + ':' + key] = now + 420;
   pushUndo();
   if (max > 1) {
     let t = s.timers[key];
@@ -332,6 +340,7 @@ function updateHUD(now) {
       const t = s.timers[key];
       const rem = remaining(t, now);
       const total = t ? t.total : 0;
+      let barRem = rem;                     /* 阶段 17：充能技能用「下一层恢复进度」画进度条 */
       const prev = state.prevRemaining[si + ':' + key];
       let cls = 'ready', val = '就绪', chg = '';
       if (rem > 5) { cls = 'cooling'; val = Math.ceil(rem) + 's'; }
@@ -344,13 +353,22 @@ function updateHUD(now) {
           if (state.sound) beep();
         }
       }
-      if (t && t.kind === 'charge') chg = t.available + '/' + t.max;
+      if (t && t.kind === 'charge') {
+        chg = t.available + '/' + t.max;
+        if (t.queue && t.queue.length) barRem = Math.max(0, (t.queue[0] - now) / 1000);
+        /* 阶段 17：还有可用层数时主数字直接显示「剩余层/总层」。
+           此前 remaining() 对 available>0 返回 0，主数字恒为「就绪」，
+           在 360×96 紧凑条里只有极小的 1/2 变化，用户以为按键无效。 */
+        if (t.available > 0) { cls = 'ready'; val = t.available + '/' + t.max; chg = '层'; }
+      }
       if (!s.champ) cls += ' empty';
+      /* 阶段 17：每次标记闪一下，即使秒数没变（如阿狸 Q 恒 7s）也能确认按键生效 */
+      if ((state.flashUntil[si + ':' + key] || 0) > now) cls += ' flash';
       el.className = 'sk ' + cls;
       el.dataset.state = cls.split(' ')[0];   /* 阶段 9：形状冗余编码的状态钩子 */
       el.querySelector('.v').textContent = val;
       el.querySelector('.chg').textContent = chg;
-      el.querySelector('.bar').style.width = total > 0 ? (clamp(rem / total, 0, 1) * 100) + '%' : '0%';
+      el.querySelector('.bar').style.width = total > 0 ? (clamp(barRem / total, 0, 1) * 100) + '%' : '0%';
       state.prevRemaining[si + ':' + key] = rem;
     });
   });
@@ -840,23 +858,33 @@ renderMS(); renderRows(); ddInfo(); renderLog(); applyMode();
 if (!state.ddPreset) Bridge.report('data', '未检测到构建期数据文件，已回退内置精简表演示表');
 log('工程版已启动 · ' + (state.mode === 'solo' ? '极简单英雄模式' : '完整 5 人版') + ' · 通道 ' + (Bridge.isNative() ? 'Tauri 原生' : '浏览器回退'), 'hl');
 log('提示：Alt+Q/W/E/R/D/F 标记技能 · Alt+Z 撤销 · Alt+X 退出');
-Bridge.registerHotkeys(state.hotkeys);
 renderSoloHead();
 Bridge.onCommand(CD.command);
 setInterval(() => updateHUD(Date.now()), 100);
 
-/* 原生通道：启动后从 appDataDir 恢复权威数据并重新注册热键 */
+/* 阶段 17：热键只注册一次，且统一放在 hydrate 之后。
+   此前「启动注册一次 + 恢复存档再注册一次」会让 Rust 侧两个热键线程互相踢掉，
+   偶发出现个别组合收不到 WM_HOTKEY；同时把失败列表写回 state.hotkeyFailed，
+   让「键位」页面能标红并提示被系统占用的动作。 */
+function installHotkeys() {
+  Bridge.registerHotkeys(state.hotkeys).then(failed => {
+    state.hotkeyFailed = failed || [];
+  });
+}
+
+/* 原生通道：启动后从 appDataDir 恢复权威数据，再注册唯一一次热键 */
 Bridge.hydrate().then(changed => {
-  if (!changed) return;
-  state.slots       = LS.get('slots', state.slots);
-  state.overrides   = LS.get('overrides', state.overrides);
-  state.hotkeys     = cleanHotkeys(LS.get('hotkeys', {}));
-  state.custom      = LS.get('custom', null);
-  state.dd          = LS.get('dd', null);
-  state.scale       = LS.get('scale', 100);
-  state.floatPos    = LS.get('floatPos', {x:40,y:120});
-  state.mode        = LS.get('mode', state.mode);
-  renderRows(); ddInfo(); applyMode();
-  Bridge.registerHotkeys(state.hotkeys);
-  log('已从 appDataDir 恢复持久化数据', 'hl');
+  if (changed) {
+    state.slots       = LS.get('slots', state.slots);
+    state.overrides   = LS.get('overrides', state.overrides);
+    state.hotkeys     = cleanHotkeys(LS.get('hotkeys', {}));
+    state.custom      = LS.get('custom', null);
+    state.dd          = LS.get('dd', null);
+    state.scale       = LS.get('scale', 100);
+    state.floatPos    = LS.get('floatPos', {x:40,y:120});
+    state.mode        = LS.get('mode', state.mode);
+    renderRows(); ddInfo(); applyMode();
+    log('已从 appDataDir 恢复持久化数据', 'hl');
+  }
+  installHotkeys();
 });

@@ -47,7 +47,7 @@ footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
   <div class="noprint"><button onclick="window.print()">打印 / 存为 PDF（A4）</button></div>
 
   <h1>LOL CD Tracker · 键位速查卡</h1>
-  <div class="sub">阶段 16 极简版 · 只记 1 个敌方英雄 · 8 个热键 · 单行紧凑窗口（360 × 96）· 可切回完整 5 人版 · 依据《设计全过程归档》· 2026-12-04</div>
+  <div class="sub">阶段 16 极简版 · 阶段 17 按键反馈增强 · 只记 1 个敌方英雄 · 8 个热键 · 单行紧凑窗口（360 × 96）· 可切回完整 5 人版 · 依据《设计全过程归档》· 2026-12-04</div>
 
   <h2>一、默认热键（只有 8 个，全部是 Alt 组合）</h2>
   <div class="grid">
@@ -83,7 +83,7 @@ footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
     <div class="st"><b style="color:#b8860b">! 即将就绪 · 黄</b>≤5 秒，脉冲</div>
     <div class="st"><b style="color:#d9702a">实线 刚就绪 · 橙</b>2px 发光边框 + 提示音</div>
   </div>
-  <div class="note">不依赖颜色也能区分：就绪打 ✓、冷却中用虚线边框与进度条、≤5 秒加 ! 与脉冲、刚就绪用实线发光边框。充能技能（如惩戒 2 层）右上角显示 <b>层数 / 总层数</b>，层数耗尽时第三次标记会被拒绝并写日志。</div>
+  <div class="note">不依赖颜色也能区分：就绪打 ✓、冷却中用虚线边框与进度条、≤5 秒加 ! 与脉冲、刚就绪用实线发光边框。<b>阶段 17 起，每按一次标记，那一格都会闪一下白蓝光</b>——即使秒数没变也能确认按键生效。充能技能（如阿狸 R、惩戒）还有可用层数时，<b>中间大数字直接显示「剩余层/总层」</b>（按一下从 2/2 变 1/2），层数耗尽后才转为倒计时秒数；进度条显示下一层恢复进度。</div>
 
   <h2>四、必须知道的前提</h2>
   <div class="note warn">
@@ -101,6 +101,15 @@ footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
     <span class="chip">不抓网络包</span><span class="chip">不模拟输入</span><span class="chip">信息全部由玩家手动录入</span>
   </div>
   <div class="note">工具等价于「纸笔 + 秒表」，不产生自动化信息优势。所有「谁用了什么技能」由玩家按键录入，因此不触碰反作弊判定边界。</div>
+
+  <h2>六、按 Q / R 好像没变化？先看这 3 条</h2>
+  <div class="note">
+    <ul style="margin:0">
+      <li><b>按键其实生效了，只是数字没变</b>：官方数据里阿狸 Q 五个等级都是 7 秒（重复按还是 7s），阿狸 R 是 2 层充能（按一下还有 1 层可用，仍是可放状态）。阶段 17 起每格都会<b>闪一下</b>，充能格显示 <b>1/2</b>，不会再「看着像没反应」。</li>
+      <li><b>这个技能官方 CD 是 0</b>：艾希、死歌、炼金、泽丽等的 Q，以及龙女、塔姆的 R，Data Dragon 没有可用 CD 数值，插件只能按 0.5 秒兜底，会瞬间回「就绪」并写一条警告日志。要准确秒数请切回完整 5 人版，用「阵容配置 → 单技能覆盖」手工填。</li>
+      <li><b>想确认热键到底有没有到</b>：在「选英雄」弹窗点「切回完整 5 人版」，右侧「操作日志」按一次 <kbd>Alt+Q</kbd> 应出现「标记 目标1 Q → 7.0s」。有这行 = 热键正常；没有 = 组合被别的程序占用，按 <kbd>Alt+X</kbd> 退出重开后点「键位」，把「标记 Q / 标记 R」改成别的字母（如 A / S）即可，<b>不用重新下载 exe</b>。</li>
+    </ul>
+  </div>
 
   <footer><span>LOL CD Tracker · 键位速查卡 / 使用说明</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
 </div>

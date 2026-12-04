@@ -1,0 +1,265 @@
+# LOL CD Tracker · 工程版（阶段 7 ~ 13 交付）
+
+依据《设计全过程归档》按阶段继续推进。**阶段 7 ~ 13 已全部执行完毕**：源码、浏览器可运行版、三组交付物、验收清单与迁移包齐备；**本机未产出 exe**（缺 Rust 工具链，实测结论见 `BUILD.md`）。阶段 13 新增 CI 云构建路径（免本机装工具链即可出 exe）、B 组实机验收 SOP，并把两份在线归档副本恢复一致。两份归档均已回写第七章，完整交付索引见 `DELIVERY.md`。
+
+| 阶段 | 决策 | 落地 |
+| --- | --- | --- |
+| 7 | 重建标准 Tauri 骨架 | `dist/` 四文件 + `src-tauri/` 完整工程，原型逻辑按职责拆分 |
+| 7 | 双通道自适应 | 原生 `event.listen` / 浏览器 DOM 热键，顶栏显示当前通道 |
+| 7 | appDataDir JSON 落盘 | `localStorage` 即时缓存 + `$APPDATA/lol-cd/*.json` 权威源 |
+| 7 | 可构建源码 + 浏览器回归版 | 交完整源码与可直接双击运行的页面，**未在本机产出 exe** |
+| 8 | 构建期预置数据 | `scripts/fetch-dd.mjs` 挂在 `beforeBuildCommand`，运行期零联网 |
+| 8 | 全量 170+ 英雄 | 已生成 `dist/dd-data.js`：Data Dragon 16.23.1，173 英雄 / 32 召唤师技能 |
+| 8 | 保持归档精度口径 | 对局时间估算等级 + 三档急速 + 召唤师独立档 + 单技能覆盖，不新增录入项 |
+| 8 | 仅手动检查更新 | 只比对 `versions.json` 版本号并提示，不改动本地数据 |
+| 9 | 三态机自动切换 | `set_window_mode` + 模态框自动切可交互并屏蔽热键，关闭回穿透 |
+| 9 | 低频复位 + DPI 自适应 | 每 2 秒 `SetWindowPos(HWND_TOPMOST)`（零钩子），`GetDpiForWindow` 换算坐标 |
+| 9 | 形状 + 配色一起改 | 四态加 ✓ / 虚线 / ! / 实线编码，配色改蓝-黄-橙-绿 |
+| 9 | 常用英雄简称表 | 脚本生成 `short` 字段，覆盖 150 个英雄，HUD 优先显示简称 |
+| 10 | 内置常用充能表 | `charges` 预置惩戒 / 提莫 R / 大头 Q / 阿狸 R，`chargeMax()` 已读取 |
+| 10 | 急速纯用户设置 | `hasteSum` 控件为唯一实际来源，数据里的 `haste` 仅作预留默认值 |
+| 10 | 严格 schema 校验 | 字段白名单 + 数值范围，非法项整份拒绝；合法项同名覆盖 |
+| 10 | exportFile 双通道 | 原生 `fs.writeTextFile` 写 appDataDir，浏览器回退 Blob；换技能加保留计时选项 |
+| 11 | 分级持久化日志 | info / warn / error 三级、环形缓冲 200 条写 appDataDir、脱敏、可导出 |
+| 11 | Rust 回传注册失败列表 | `register_hotkeys` 返回 `Vec<String>`，前端标红冲突键位 |
+| 11 | 统一 report + 顶栏告警 | 数据损坏 / 存储失败 / 热键失败统一上报，不弹窗打断对局 |
+| 11 | 独立 profile.json | 键位 / 急速 / 缩放 / 位置 / 阵容单独一份，支持导出导入与恢复默认 |
+| 12 | 直接尝试完整构建 | 实跑 `npm install` 成功、`tauri build` 因缺 cargo 失败（exit 1，exe 数 0），日志 `build-attempt.log` |
+| 12 | 可勾选 HTML 验收清单 | `acceptance.html`：A 组本机 8 项 / B 组实机 4 项，进度存 `localStorage` |
+| 12 | 严格按归档三组交付 | `quickref.html` + 本 README、`architecture.html`、源码与浏览器回归版 |
+| 12 | 回写归档 + 本地清单 | 在线正本追加第七章（20 块），本地 `DELIVERY.md` / `PROGRESS.md` / 迁移包 zip |
+| 13 | CI 云构建出 exe | `.github/workflows/build.yml` + `RELEASE.md`，Windows runner 自带工具链，push 即出免安装 exe |
+| 13 | 仅出免安装 exe | 实测 `tauri-cli 1.6.3` 无 `--no-bundle`，改用 `--bundles none` 跳过 WiX/NSIS，只传 `*.exe` artifact |
+| 13 | 升级实机验收清单 | `acceptance.html` B 组 4 项各补操作步骤 / 预期结果 / 实测记录框，记录持久化且可打印 |
+| 13 | 同步两份归档副本 | 第七章与阶段 13 记录同步至 `DESIGN-PROCESS`，两份恢复逐字一致 |
+
+> 合规红线不变：不读取游戏文件、不注入进程、不读内存 / 网络包、不模拟输入。所有技能使用由玩家手动按键录入，工具等价于「纸笔 + 秒表」。LoL 需设为**无边框窗口**才能叠加 HUD。
+
+---
+
+## 一、目录结构
+
+```
+lol-cd-tracker/
+├─ README.md  DELIVERY.md  BUILD.md  RELEASE.md  PROGRESS.md  package.json
+├─ .github/workflows/build.yml   CI 云构建（阶段 13）
+├─ .gitignore                  push 到 GitHub 时排除 node_modules / target / zip
+├─ quickref.html             A4 打印友好键位速查卡 + 使用说明
+├─ architecture.html         可视化架构图
+├─ acceptance.html           12 项手动验收清单（可勾选；B 组含 SOP 与实测记录框）
+├─ hud-preview.html          自包含浏览器预览版（回归基线）
+├─ scripts/
+│  └─ fetch-dd.mjs           构建期数据拉取（Node 18+ 原生 fetch，零第三方依赖）
+├─ dist/
+│  ├─ index.html  style.css
+│  ├─ dd-data.js              window.DD_PRESET，构建期生成的全量数据（阶段 8）
+│  ├─ dd-data.json            同一份数据的可读快照，供检查 / 导入
+│  ├─ data.js                 内置表 + 配置 + 数据层查询与 CD 计算
+│  └─ app.js                  状态 / 双通道 / 存储 / 引擎 / 渲染 / 命令分发 / UI
+└─ src-tauri/
+   ├─ Cargo.toml  build.rs  tauri.conf.json
+   ├─ src/main.rs  src/hotkey.rs  icons/icon.ico, icon.png
+```
+
+`dist/` 用普通 `<script>` 顺序加载（非 ES module），所以 `file://` 直接双击 `dist/index.html` 也能跑，不需要起本地服务器。
+
+---
+
+## 二、前后端协议（阶段 7）
+
+「按键 → 动作」抽象成统一命令接口，两条通道都调用 `CD.command(payload)`。
+
+- Rust 侧 `app.emit_all("cd-command", payload)`；原生通道 `event.listen("cd-command", ...)`。
+- payload：`action` = `target` / `mark` / `undo` / `minus` / `plus` / `ready` / `reset` / `config` / `swap` / `hide`；`target` 附 `index`（0~4），`mark` 附 `key`（Q/W/E/R/D/F）。
+- 两个 Tauri 命令：`register_hotkeys(keys)`（Win32 `RegisterHotKey`，只注册 `Alt+` 组合、**不装全局钩子**，改键后重新注册）、`set_click_through(on)`（`WS_EX_TRANSPARENT | WS_EX_LAYERED` + 置顶复位）。
+- 浏览器回退通道把 `Alt+` 的 `keydown` 解析成同样格式的 payload。
+
+---
+
+## 三、存储与运行通道（阶段 7）
+
+- **原生**：`localStorage` 即时读写 + 异步写 `appDataDir/lol-cd/<key>.json`；启动 `hydrate()` 读回覆盖状态并重新注册热键。fs scope 限定 `$APPDATA/lol-cd/*`。
+- **浏览器**：只走 `localStorage`，原生调用自动降级为空操作。
+- 顶栏「运行通道」实时显示 `Tauri 原生` / `浏览器回退`。
+
+---
+
+## 四、数据层（阶段 8 / M2）
+
+**数据来源**：构建期脚本 `npm run fetch-dd` → 挂在 `tauri.conf.json` 的 `beforeBuildCommand`，读 Riot 官方公开静态 CDN 的 `zh_CN` 数据，生成两份产物。运行期不发起任何游戏或网络请求；「手动检查更新」只比对 `versions.json` 版本号并提示差异，不自动改数据。
+
+```bash
+npm run fetch-dd      # 单独重跑；也可由 npm run build 自动触发
+```
+
+**数据契约**（`dist/dd-data.json`）：
+
+```json
+{
+  "ver": "16.23.1",
+  "generatedAt": "2026-12-04T...",
+  "locale": "zh_CN",
+  "source": "Riot Data Dragon (public static CDN)",
+  "champions": { "Ahri": { "name": "九尾妖狐", "Q": [7,7,7,7,7], "W": [], "E": [], "R": [140,120,100], "charges": {} } },
+  "summoners": { "Flash": { "name": "闪现", "cd": 300, "charges": 1, "haste": 0 } },
+  "charges": {},
+  "meta": { "championCount": 173, "summonerCount": 32 }
+}
+```
+
+- `Q/W/E/R` 为按技能等级的 CD 数组（R 通常 3 档）；`charges` / `haste` 是**给阶段 10 预留的字段**，`chargeMax()` 已会读取预置的 `charges` 映射，阶段 10 只需填值。
+- Data Dragon 的召唤师技能 key 形如 `SummonerFlash`，脚本已归一化为 `Flash`，与内置表及阵容配置里 D/F 槽保存的值对齐，避免下拉框重复项。
+- **优先级**：内置精简表演示表 < 构建期预置 `DD_PRESET` < appDataDir 运行缓存 < 自定义 JSON 覆盖 < 单技能手动覆盖。
+- **失败降级**：拉取失败时保留已有快照；若无快照则写 `window.DD_PRESET = null` 空占位，前端回退内置表，**不阻断构建**。
+- 实测产物仅约 24 KB（只抽取 `cooldown` 与名称，不含完整英雄 JSON），对包体几乎无影响。
+
+**已验证的数值差异**：官方 16.23.1 中阿狸 Q 为 `[7,7,7,7,7]`、R 为 `[140,120,100]`，与内置演示表（`[11,10.5,10,9.5,9]` / `[130,110,90]`）不同——印证内置表只是演示兜底，正式数值以 Data Dragon 为准。
+
+**遗留到阶段 9 的界面问题**：官方中文名是「九尾妖狐」「疾风剑豪」「魂锁典狱长」等全称，比内置简称长，挤占 HUD 名字列；显示名策略在阶段 9 决策。
+
+---
+
+## 五、窗口与视觉（阶段 9 / M3）
+
+**三态机**（Rust `set_window_mode(mode)` + 前端 `Bridge.setWindowMode`）：
+
+| 状态 | 触发 | 鼠标穿透 | 热键 |
+| --- | --- | --- | --- |
+| `overlay` | 启动 / 关闭模态框 / 退出浮层 | 开 | 生效 |
+| `interactive` | 打开任意模态框（配置 / 换技能 / 键位 / 数据 / 帮助） | 关 | **屏蔽** |
+| `floating` | 「浮层模式」按钮 | 关 | 生效 |
+
+模态框打开时 `CD.command` 直接返回，避免原生 `cd-command` 穿透到输入框。
+
+**置顶复位与 DPI**：Rust 侧每 2 秒 `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)`，`AtomicBool` 防重复启动，**不安装任何系统钩子**（延续归档阶段 4 避开钩子的取向）。`place_window(x, y)` 用 `GetDpiForWindow` 按 `dpi/96` 把逻辑坐标换算成物理坐标，前端拖拽时同步调用；位置仍存 appDataDir。
+
+**色盲友好冗余编码**：四态不依赖颜色也能区分——
+
+| 状态 | 颜色 | 形状 |
+| --- | --- | --- |
+| 就绪 | 绿 | `✓` 角标 |
+| 冷却中 | 蓝 | 虚线边框 + 进度条 + `·` |
+| ≤5s 即将就绪 | 黄 | 脉冲 + `!` |
+| 刚就绪 | 橙 | 2px 实线发光边框 + `✓` + 脉冲 + 提示音 |
+
+配色由「橙红 / 绿」改为「蓝 / 黄 / 橙 / 绿」，避开红绿色盲最难区分的组合；`el.dataset.state` 驱动 CSS `::after` 符号。
+
+**显示名**：`scripts/fetch-dd.mjs` 内置 150 个常用英雄的社区通行简称（生成 `short` 字段），HUD 优先显示 `short`，未收录的回退官方全称并交由 CSS 截断。数据仍以官方 ID 为键，简称只影响显示。
+
+---
+
+## 六、特殊机制（阶段 10 / M4）
+
+M4 的四项前端逻辑在原型阶段已实现，本阶段把它们接到真实数据并补齐原生通道。
+
+**内置常用充能表**：`fetch-dd.mjs` 生成 `charges`（`Smite: 2`、`Teemo:R: 3`、`Heimerdinger:Q: 3`、`Ahri:R: 2`）。`chargeMax()` 优先级为 自定义覆盖 > 构建期预置 > 内置 `BUILTIN_CHARGES` > 默认 1 层。Data Dragon 技能 JSON 没有可靠的充能层数信息，这份表人工维护，版本变动可用自定义 JSON 覆盖。
+
+**召唤师技能急速**：保持 `hasteSum` 档位控件（0 / 15 / 30 / 自定义）为唯一实际来源；数据里的 `haste` 恒为 0，仅作预留默认值，不引入符文 / 装备预设。
+
+**严格 schema 校验**：白名单字段 `champions` / `summoners` / `charges` / `overrides` / `schemaVersion`；CD 与覆盖值 0~600、充能层数 1~10 整数、CD 数组 1~6 项非负数字、`haste` 0~150。任一非法项**整份拒绝**并列出前 3 条原因；合法项同名覆盖，优先级最高。导出数据带 `schemaVersion: 1`。
+
+**exportFile 双通道**：原生走 `fs.writeTextFile` 写 `appDataDir/lol-cd/lol-cd-data.json`（在 fs scope 内），浏览器回退 Blob 下载；导入两通道都用 `FileReader`。
+
+**局内换技能**：新增「保留该槽位当前计时」选项（默认清空），替换写入撤销栈，可用 `Alt+Z` 回退。
+
+---
+
+## 七、健壮性与配置（阶段 11 / M5）
+
+**三级日志**：`log(msg, cls, level)` 分 `info / warn / error`；环形缓冲 200 条持久化到 `appDataDir/lol-cd/log.json`（复用 LS 双写），界面显示最近 60 条；脱敏只记动作与槽位，不记阵容详情；「导出日志」得到 `lol-cd-log.json`。
+
+**热键真检测**：`register_hotkeys` 现在返回 `Vec<String>` 失败动作——Rust 线程内 `RegisterHotKey` 返回 0 即视为被系统 / 游戏占用，通过 mpsc 回传给同步命令；前端把失败动作标红在键位表并提示改键，同时 `Bridge.report()` 写 error 日志。
+
+**统一告警**：`Bridge.report(kind, msg)` 把顶栏「状态」置为「已降级」并标红，写 error 日志，不弹窗、不打断对局。构建期数据文件缺失时回退内置精简表并上报。
+
+**独立 profile.json**：与 `lol-cd-data.json`（数据表）分离，只含键位 / 急速档 / 缩放 / 位置 / 阵容等用户设置，支持导出、文件导入（字段白名单校验）、恢复默认；日志与数据表不受影响。
+
+---
+
+## 八、构建与阶段 12 实测结果
+
+按阶段 12 决策**直接执行了完整构建**，结论如实记录：
+
+```bash
+cd lol-cd-tracker
+npm install --no-audit --no-fund     # INSTALL_EXIT=0（added 3 packages）
+npm run build                        # BUILD_EXIT=1
+```
+
+`tauri build` 在收集 cargo 元数据阶段失败：
+
+```
+Error failed to get cargo metadata: program not found
+```
+
+`src-tauri/target/**/*.exe` 产出数为 **0**，且 `beforeBuildCommand` 未执行到。实测环境：Node 22.23.4 / npm 10.9.9 满足、WebView2 Runtime 已装；**缺 Rust（cargo / rustc）与 VS Build Tools（MSVC linker）**，属硬性阻断而非代码错误。完整日志见 `build-attempt.log`，逐项恢复步骤见 `BUILD.md`。
+
+补完构建只需：装 Rust ≥1.77 + VS Build Tools（勾选「使用 C++ 的桌面开发」），然后重跑上面两条命令，产物为 `src-tauri/target/release/lol-cd-tracker.exe`（免安装）。若 LoL 以管理员运行，插件同样需管理员启动，否则 UIPI 会导致热键失效。
+
+**未构建期间的可运行替代**：双击 `dist/index.html` 或 `hud-preview.html` 即可在浏览器使用；但全局热键、鼠标穿透、多显示器 DPI 与 exe 打包这 4 项必须在 `acceptance.html` 的 B 组实机验收中完成。
+
+---
+
+## 九、回归验证（已在本机执行）
+
+| 检查 | 结果 |
+| --- | --- |
+| `node --check` 全部 JS / MJS（`data.js` `app.js` `dd-data.js` `fetch-dd.mjs`） | 通过 |
+| `package.json` / `tauri.conf.json` JSON 解析、`beforeBuildCommand` 挂载 | 通过 |
+| 所有本地资源引用存在 | `style.css` / `dd-data.js` / `data.js` / `app.js` 齐全 |
+| `fetch-dd.mjs` 实跑 | Data Dragon 16.23.1，173 英雄 / 32 召唤师技能，key 归一化正确 |
+| Edge 无头浏览器打开 `dist/index.html` | 5 行 / 30 槽位 / 四态配色 / 充能 `1/2` / 时钟推进 / 日志正常 |
+| 数据源状态 | 顶栏显示 `DDragon 16.23.1（构建期预置）`，弹窗显示 173 英雄 / 32 召唤师技能 |
+| 运行期联网 | 旧的「同步当前阵容 / 同步全量英雄」按钮已移除，仅保留手动版本比对 |
+| 截图复核 | 布局无错位、无空白、无 JS 报错 |
+| 阶段 9 界面 | 30 个 `data-state`、简称显示、四态形状编码、蓝/黄/橙/绿配色、截图无错位 |
+| 阶段 10 数据层 | Node vm 验证充能 2/3/3/2/1、官方阿狸 Q=7、简称；DOM 得 30 个 `data-state`、`swKeep`、schema 说明 |
+| 阶段 11 健壮性 | DOM 得「状态 正常」、`[Info]` 分级日志、4 个 profile 控件；截图顶栏无溢出、主 HUD 无错位 |
+| 阶段 12 交付页 | `quickref.html` / `architecture.html` / `acceptance.html` 均可独立打开；A4 打印样式与勾选状态持久化生效 |
+| 阶段 12 构建实证 | `npm install` 成功、`npm run build` 因缺 cargo 失败（exit 1，exe 数 0），日志留档 |
+| 阶段 12 归档回写 | 在线正本追加第七章共 20 个块，读回命中标题与 7.3 节 |
+| 阶段 12 后续修复 | Edge CDP 真实按键得 `Alt+2→2 号`、`Alt+3→3 号`、`Alt+Q` 标记出 10s 倒计时；点击行切换目标生效 |
+
+> **阶段 12 后续修复（浏览器通道热键）**：交付后实测发现浏览器回退通道把键位表的 key（`t1~t5` / `mQ~mF`）直接当作 `CD.command` 的 action，而命令分发只认 `target` / `mark` / `undo` 等协议动作名，导致「切换目标」与「标记技能」两类核心热键静默失效（其余同名动作键正常）。此前各阶段的回归验证只覆盖渲染、数据与计时，未触发热键，故未暴露。现已新增 `commandFor()` 做统一映射、`keyCandidates()` 用 `e.key` 与 `e.code` 双候选匹配（避开键盘布局 / 输入法 / 小键盘差异），并在浏览器通道加「点击行切换目标」兜底。原生通道与 `hud-preview.html` 不受影响。
+
+---
+
+## 十、计算口径（沿用，不变）
+
+- **实际 CD** = 基础 CD ÷ (1 + 技能急速 / 100)；英雄技能与 D / F 使用各自独立的急速档。
+- **基础 CD 按等级取档**：Q/W/E 五档、R 三档；自动模式按对局时间估算等级，也可手动锁定档位。
+- **充能分层**：消耗一层并把 `now + recharge` 入队，可用层数为 0 时拒绝标记，队首到期逐层恢复。
+- **计时语义**：`readyAt = Date.now() + CD × 1000`，显示 `max(0, readyAt − now)`，每 100ms 刷新，切屏 / 休眠 / 掉帧不累积误差。
+- **四态视觉**：就绪 / 冷却中 / ≤5s 即将就绪 / 刚就绪（脉冲 + 可选提示音）。
+
+---
+
+## 十一、交付与后续
+
+| 阶段 | 主题 | 里程碑 |
+| --- | --- | --- |
+| 9 | 窗口与视觉 | ✅ 已落地（三态机 / 置顶复位 / DPI / 冗余编码 / 简称表） |
+| 10 | 特殊机制 | ✅ 已落地（充能预设 / 急速 / 严格校验 / 双通道导出 / 换技能选项） |
+| 11 | 健壮性与配置 | ✅ 已落地（分级日志 / 失败回传 / 统一告警 / profile 快照） |
+| 12 | 打包验收与交付 | ✅ 交付物齐备；⛔ exe 未产出（工具链缺失，见 `BUILD.md`） |
+
+**三组交付物**（严格按归档）：① 可运行程序 + 源码（源码与浏览器回归版齐备，exe 待实机构建）；② `quickref.html` + 本 README；③ `architecture.html`。另有 `acceptance.html`、`BUILD.md`、`PROGRESS.md`、`DELIVERY.md`、`LOL-CD-Tracker-迁移包.zip`。归档正本《设计全过程归档》已回写第七章。
+
+**已知限制**：技能急速与等级均为估算，插件无法得知对方真实数值；浏览器原型无法验证全局热键、鼠标穿透、多显示器 DPI 与 exe 打包。
+
+---
+
+## 十二、阶段 13 · CI 云构建与交付后闭环
+
+阶段 12 的阻碍是「本机」缺 Rust / MSVC，不是代码问题。阶段 13 换路径绕开：把编译搬到 GitHub Actions 的 `windows-latest` runner（预装 Rust、VS Build Tools、Node、WebView2 Runtime），本机零安装即可拿到 exe。
+
+| 决策 | 落地 |
+| --- | --- |
+| CI 云构建出 exe | `.github/workflows/build.yml` + `RELEASE.md`；`workflow_dispatch` 或 push 到 main 触发，上传 `lol-cd-tracker-exe` artifact（保留 90 天） |
+| 仅出免安装 exe | 实测 `tauri-cli 1.6.3` **无** `--no-bundle`，其帮助写明 `If 'none' is specified, the bundler will be skipped`；故用 `npx tauri build --bundles none` 跳过 WiX/NSIS，避开 `bundle.targets: "all"` 的失败点 |
+| 升级 B 组实机验收 | `acceptance.html` 4 项各补 4~5 条操作步骤 + 预期结果 + `contenteditable` 实测记录框；记录存 `lolcd.acceptance.notes`，打印 / 存 PDF 一并输出 |
+| 同步两份归档副本 | 第七章 + 阶段 13 记录同步到 `DESIGN-PROCESS`，在线两份恢复逐字一致 |
+
+**验证**（真实 Edge / CDP）：验收页 12 项、4 个 SOP、4 个记录框、首项 5 条步骤；勾选写入 `lolcd.acceptance`、记录写入 `lolcd.acceptance.notes`、重渲染后记录不丢、`clearAll()` 复位；A 组保持 `label` 整行可点、B 组改 `div` 避免与输入框冲突。workflow 无 tab、缩进全偶数、关键字段齐全；4 个 JS/MJS 与 2 个 JSON 语法全通过。
+
+**剩余动作在你侧**：按 `RELEASE.md` 把工程推到 GitHub 触发构建并下载 exe；随后用 `acceptance.html` B 组完成 Windows 实机 4 项验收。本机 `BUILD.md` 第四节的工具链路径依然有效，两条路产出同一个二进制。

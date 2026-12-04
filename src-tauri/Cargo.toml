@@ -1,0 +1,28 @@
+[package]
+name = "lol-cd-tracker"
+version = "0.1.0"
+description = "External cooldown stopwatch for League of Legends (manual input only)"
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "1.5", features = [] }
+
+[dependencies]
+tauri = { version = "1.6", features = [ "window-all", "fs-all"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Win32 侧只用于 RegisterHotKey 与窗口穿透；非 Windows 目标不编译这部分
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_HiDpi",
+    "Win32_System_Threading",
+] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

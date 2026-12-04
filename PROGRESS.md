@@ -1,0 +1,52 @@
+# 阶段 7 ~ 13 实施进展（离线快照）
+
+> 本文件是《设计全过程归档》第七章的离线副本，采用英文文件名以便跨平台解压不乱码。
+> 在线正本：`https://www.workbuddy.cn/space/d/mfvEwKkjAhZYgWbCJ2060O`
+
+---
+
+归档在阶段 6 冻结后，按要求「依旧以阶段的形式进行，每个阶段都要向我提问」继续推进。阶段 7 ~ 12 每阶段均先分析、再提 4 个关键决策问题，依据回答落地并验证后进入下一阶段。合规红线全程不变：不读取游戏文件、不注入进程、不读内存与网络包、不模拟输入。
+
+## 各阶段决策与落地
+
+| 阶段 | 主题 | 四项决策 | 落地要点 |
+| --- | --- | --- | --- |
+| 7 | 工程基线 | 标准 Tauri 骨架 / 双通道自适应 / appDataDir JSON / 可构建源码 + 浏览器回归版 | `dist/` 四文件 + `src-tauri/`；统一 `CD.command(payload)`；顶栏显示运行通道 |
+| 8 | 数据层 M2 | 构建期预置 / 全量 170+ 英雄 / 保持归档口径 / 仅手动检查更新 | `fetch-dd.mjs` 挂 `beforeBuildCommand`；Data Dragon 16.23.1、173 英雄 / 32 召唤师技能；运行期零联网 |
+| 9 | 窗口与视觉 M3 | 三态机 / 低频复位 + DPI / 形状 + 配色 / 常用简称表 | overlay / interactive / floating；2 秒 `SetWindowPos` 零钩子；四态形状冗余编码；150 个简称 |
+| 10 | 特殊机制 M4 | 内置充能表 / 急速纯用户设置 / 严格 schema / exportFile 双通道 | 充能预设、字段白名单校验、`fs.writeTextFile` + Blob 回退、换技能保留计时 |
+| 11 | 健壮性与配置 M5 | 分级持久化日志 / Rust 回传失败列表 / 统一 report / 独立 profile.json | info-warn-error 200 条环形缓冲、热键冲突标红、顶栏「已降级」、配置快照 |
+| 12 | 打包验收与交付 | 直接尝试完整构建 / 可勾选 HTML 清单 / 严格按归档三组 / 回写归档 + 本地清单 | 三个 HTML 交付页、DELIVERY.md、BUILD.md、迁移包 zip、归档第七章回写 |
+| 13 | 交付后闭环 | CI 云构建出 exe / 仅免安装 exe / 升级 B 组 SOP / 同步两份归档 | `.github/workflows/build.yml` + `RELEASE.md`、`--bundles none`、acceptance.html B 组 SOP 与实测记录、两份在线归档同步 |
+
+## 实现状态
+
+原归档第四章中 M2 待做、M3 / M5 部分完成、M4 待做，现均已在源码层落地。M0 设计冻结、M1 可运行版本保持不变。唯一未闭环的是 M5 的「正式打包与完整手动验收」；阶段 13 已把打包路径改成 CI 云构建（配置就绪，待触发），并把 B 组 4 项做成可照做、可记录的 SOP。
+
+## 构建结果（如实记录）
+
+按阶段 12 决策直接执行完整构建：
+
+- `npm install` 成功（3 个包）；
+- `npm run build` → `tauri build` 在 `failed to get cargo metadata: program not found` 处退出，退出码 1；
+- `src-tauri/target/**/*.exe` 产出数为 **0**。
+
+实测环境：Node 22.23.4 / npm 10.9.9 满足，WebView2 Runtime 已装；缺 Rust 工具链（cargo / rustc）与 VS Build Tools（MSVC linker），属硬性阻断而非代码错误。完整日志见 `build-attempt.log`，恢复步骤见 `BUILD.md`。
+
+**结论：本次交付为完整可构建源码 + 浏览器回归版 + 全部说明 / 速查卡 / 架构图 / 验收清单 / 迁移包，但未产出 exe。** 装齐 Rust 1.77+ 与 VS Build Tools 后执行 `npm install && npm run build` 即可生成 `src-tauri/target/release/lol-cd-tracker.exe`。阶段 13 另给出 CI 云构建路径（见 `RELEASE.md`），无需本机装工具链；CI 配置已就绪，首次构建需推到 GitHub 触发。
+
+## 验证状态
+
+**本机已验证**：全部 JS / MJS 语法检查、JSON 配置解析、`fetch-dd.mjs` 实跑（173 / 32）、Edge 无头浏览器打开 `dist/index.html`（5 行 30 槽位、四态配色、充能分层、时钟推进、分级日志、profile 控件、简称显示）、截图复核无错位无报错。
+
+**需 Windows 实机验证**（`acceptance.html` B 组 4 项）：全局 `Alt+` 热键在无边框游戏窗口之上生效、鼠标穿透与三态机、多显示器 DPI 缩放定位、exe 免安装启动与管理员权限下的 UIPI 行为。
+
+> 交付后修复：浏览器回退通道把键位表 key（`t1~t5` / `mQ~mF`）误当命令 action，导致切换目标与标记技能热键静默失效。已改为 `commandFor()` 统一映射、`e.key` 与 `e.code` 双候选匹配，并在浏览器通道加点击行切换目标兜底；Edge CDP 真实按键复现通过。`dist/app.js` 与迁移包已更新，原生通道与单文件回归版不受影响。
+
+## 已知限制
+
+技能急速与等级均为估算，插件无法得知对方真实数值；LoL 需设为无边框窗口；若游戏以管理员运行，插件同样需管理员启动。
+
+## 归档副本说明
+
+阶段 13 已把第七章与阶段 13 记录同步到英文名副本 `DESIGN-PROCESS`（`https://www.workbuddy.cn/space/d/aGzrscbTdDbbenDCgzWTTY`），两份在线文档恢复逐字一致，不再存在「哪份是最新」的歧义；此前「副本保持冻结」的表述以本次同步为准。本文件仍是迁移包内的离线进展快照。

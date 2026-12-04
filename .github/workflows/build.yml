@@ -1,0 +1,59 @@
+name: Build Windows EXE
+
+# Stage 13: produce the portable exe in CI, so the local machine does not
+# need Rust / VS Build Tools. See RELEASE.md for the operator guide.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - '**.md'
+      - 'quickref.html'
+      - 'architecture.html'
+      - 'acceptance.html'
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: npm install
+        run: npm install --no-audit --no-fund
+
+      # tauri-cli 1.6.3 has NO --no-bundle flag. Its help states:
+      # "If `none` is specified, the bundler will be skipped."
+      # `-b none` therefore skips WiX / NSIS entirely and yields only the exe.
+      # beforeBuildCommand (node scripts/fetch-dd.mjs) still runs automatically.
+      - name: Build portable exe
+        run: npx tauri build --bundles none
+
+      - name: Show artifact info
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path src-tauri/target/release -Filter *.exe -File |
+            ForEach-Object { "{0}  {1:N0} bytes" -f $_.FullName, $_.Length }
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: lol-cd-tracker-exe
+          path: src-tauri/target/release/*.exe
+          if-no-files-found: error
+          retention-days: 90

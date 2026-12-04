@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL CD Tracker · 可视化架构图</title>
+<style>
+:root{
+  --bg:#080d14; --panel:#111c2a; --line:rgba(120,175,245,.2);
+  --txt:#dbe7f4; --dim:#8296ad; --blue:#5aa9ff; --green:#43d98a;
+  --yellow:#ffc247; --orange:#ff9a3c; --red:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:radial-gradient(1100px 600px at 15% -10%,rgba(40,90,150,.25),transparent 60%),var(--bg);
+  color:var(--txt);font:13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px} .sub{color:var(--dim);font-size:11px;margin-bottom:20px}
+h2{font-size:13px;letter-spacing:1px;color:var(--blue);margin:26px 0 10px;
+  padding-bottom:6px;border-bottom:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px}
+.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.layer{background:linear-gradient(150deg,rgba(89,169,255,.14),rgba(89,169,255,.04));
+  border:1px solid var(--line);border-radius:8px;padding:11px 13px;position:relative}
+.layer .id{font:600 10px Consolas,monospace;color:var(--blue);letter-spacing:1px}
+.layer b{display:block;font-size:13px;margin:3px 0 4px}
+.layer p{margin:0;font-size:10.5px;color:var(--dim);line-height:1.5}
+.layer .file{font:10px Consolas,monospace;color:#7fb6ff;margin-top:6px;opacity:.85}
+.arrow{text-align:center;color:var(--blue);font-size:16px;line-height:1;margin:2px 0}
+.boundary{border:1px dashed rgba(255,107,107,.55);border-radius:9px;padding:12px;background:rgba(255,107,107,.045)}
+.boundary .tag{font-size:10px;color:var(--red);letter-spacing:1px;margin-bottom:8px}
+.chips span{display:inline-block;border:1px solid rgba(255,107,107,.4);color:#ffb3b3;
+  border-radius:12px;padding:2px 9px;font-size:10px;margin:0 5px 5px 0}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px}
+.flow .n{background:rgba(89,169,255,.12);border:1px solid var(--line);border-radius:6px;padding:7px 10px;white-space:nowrap}
+.flow .n.native{border-color:rgba(67,217,138,.5);color:#a8f0c8}
+.flow .n.web{border-color:rgba(255,194,71,.5);color:#ffe1a1}
+.flow .a{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(120,175,245,.12);vertical-align:top}
+th{color:var(--dim);font-weight:500;font-size:10px;background:rgba(89,169,255,.06)}
+td.k{font:600 10px Consolas,monospace;color:var(--blue);white-space:nowrap}
+.st{display:inline-block;font-size:10px;padding:1px 7px;border-radius:10px;border:1px solid var(--line)}
+.st.done{color:var(--green);border-color:rgba(67,217,138,.45);background:rgba(67,217,138,.08)}
+.st.now{color:var(--yellow);border-color:rgba(255,194,71,.45);background:rgba(255,194,71,.08)}
+.chain{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;margin-top:8px}
+.chain .b{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:rgba(89,169,255,.07)}
+.chain .b.hi{border-color:var(--green);color:#b6f2d0;background:rgba(67,217,138,.1)}
+.chain .gt{color:var(--dim)}
+.mech{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.mech div{border:1px solid var(--line);border-radius:7px;padding:9px 11px;font-size:11px}
+.mech b{color:var(--blue);display:block;margin-bottom:3px;font-size:11.5px}
+.mech span{color:var(--dim);font-size:10.5px}
+.timeline{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.tl{border:1px solid var(--line);border-radius:7px;padding:8px;font-size:10px;background:rgba(89,169,255,.05)}
+.tl b{display:block;color:var(--blue);font:600 11px Consolas,monospace;margin-bottom:3px}
+.tl span{color:var(--dim);line-height:1.4}
+footer{margin-top:24px;color:var(--dim);font-size:10px;border-top:1px solid var(--line);padding-top:10px}
+code{font:10.5px Consolas,monospace;color:#9cc9ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LOL CD Tracker · 可视化架构图</h1>
+  <div class="sub">依据《设计全过程归档》· 阶段 1~12 全部落地 · Data Dragon 16.23.1 构建期预置 · 2026-12-04</div>
+
+  <h2>一、六层架构（前端只做计时与渲染，Win32 由 Rust 承担）</h2>
+  <div class="card">
+    <div class="grid6">
+      <div class="layer"><div class="id">L1 / INPUT</div><b>HotkeyManager</b><p>Win32 <code>RegisterHotKey</code> 只注册 Alt 组合，不装全局钩子；改键后重新注册，失败动作回传前端标红。</p><div class="file">src-tauri/src/hotkey.rs</div></div>
+      <div class="layer"><div class="id">L2 / DATA</div><b>DataStore</b><p>内置精简表演示表 → 构建期预置全量中文数据 → appDataDir 缓存 → 自定义 JSON → 单技能覆盖。</p><div class="file">dist/data.js · dist/dd-data.js</div></div>
+      <div class="layer"><div class="id">L3 / ENGINE</div><b>CooldownEngine</b><p><code>readyAt − now</code> 实时差值、三档急速、等级估算、充能分层队列、撤销栈与 ±5s 容错。</p><div class="file">dist/app.js</div></div>
+      <div class="layer"><div class="id">L4 / VIEW</div><b>OverlayWindow</b><p>左侧中部 5 行竖排 30 格；四态颜色 + 形状冗余编码；透明置顶、鼠标穿透、置顶复位。</p><div class="file">dist/index.html · style.css</div></div>
+      <div class="layer"><div class="id">L5 / CONFIG</div><b>SetupWindow</b><p>开局阵容录入、局内换技能、键位设置、数据 / 配置快照 / 日志；三态机自动切换可交互态。</p><div class="file">dist/index.html（模态框）</div></div>
+      <div class="layer"><div class="id">L6 / STORAGE</div><b>Storage</b><p>localStorage 即时缓存 + <code>$APPDATA/lol-cd/*.json</code> 权威源；三级日志、profile 快照、数据导出。</p><div class="file">src-tauri/tauri.conf.json</div></div>
+    </div>
+    <div class="arrow">▼　统一命令协议 <code>cd-command</code>　▼</div>
+    <div class="flow">
+      <span class="n native">原生：RegisterHotKey → emit</span><span class="a">→</span>
+      <span class="n">CD.command(payload)</span><span class="a">→</span>
+      <span class="n">target / mark / undo / ±5s / ready / reset / config / swap / hide</span>
+    </div>
+    <div class="flow" style="margin-top:8px">
+      <span class="n web">浏览器回退：DOM keydown</span><span class="a">→</span>
+      <span class="n">同一 payload</span><span class="a">→</span>
+      <span class="n">CD.command（模态框打开时屏蔽）</span>
+    </div>
+  </div>
+
+  <h2>二、隔离边界（合规红线）</h2>
+  <div class="boundary">
+    <div class="tag">ISOLATION BOUNDARY · 工具 = 外部秒表 / 电子纸笔</div>
+    <div class="chips">
+      <span>不读取游戏文件</span><span>不注入进程</span><span>不读内存</span>
+      <span>不抓网络包</span><span>不模拟输入</span><span>不产生自动化信息优势</span>
+    </div>
+    <p style="margin:6px 0 0;font-size:10.5px;color:var(--dim)">
+      Data Dragon 是 Riot 官方<b>公开静态 CDN</b>资源，既不是游戏客户端文件也不涉及进程内存，因此构建期预置符合红线；运行期不联网，对局中零请求。所有「谁用了什么技能」由玩家手动按键录入。
+    </p>
+  </div>
+
+  <h2>三、数据优先级链</h2>
+  <div class="card">
+    <div class="chain">
+      <span class="b">内置精简表演示表（离线兜底）</span><span class="gt">&lt;</span>
+      <span class="b">构建期预置 DD_PRESET（173 英雄 / 32 召唤师技能）</span><span class="gt">&lt;</span>
+      <span class="b">appDataDir 运行缓存</span><span class="gt">&lt;</span>
+      <span class="b">自定义 JSON（严格 schema 校验）</span><span class="gt">&lt;</span>
+      <span class="b hi">单技能手动覆盖（最高）</span>
+    </div>
+    <p style="font-size:10.5px;color:var(--dim);margin:9px 0 0">实际 CD = 基础 CD ÷ (1 + 技能急速/100)；基础 CD 按技能等级取档（Q/W/E 五档、R 三档），自动模式按对局时间估算等级。</p>
+  </div>
+
+  <h2>四、关键机制</h2>
+  <div class="card mech">
+    <div><b>单调时钟</b><span><code>readyAt = now + CD×1000</code>，显示 <code>max(0, readyAt−now)</code>，切屏 / 休眠 / 掉帧不累积误差。</span></div>
+    <div><b>三态机窗口</b><span>overlay 穿透 / interactive 可交互（模态框）/ floating 浮层拖拽；每 2 秒低频置顶复位，零系统钩子。</span></div>
+    <div><b>四态冗余编码</b><span>就绪 ✓ 绿、冷却 虚线 蓝、≤5s ! 黄脉冲、刚就绪 实线 橙 + 提示音；避开红绿色盲难区分组合。</span></div>
+    <div><b>充能分层</b><span>消耗一层并入队 <code>now+recharge</code>，层数耗尽拒绝标记；队首到期逐层恢复，界面显示 available/max。</span></div>
+    <div><b>严格 schema 校验</b><span>自定义 JSON 白名单字段 + 数值范围；非法项整份拒绝并提示；合法项同名覆盖。导出带 schemaVersion。</span></div>
+    <div><b>三级日志与告警</b><span>info/warn/error 环形缓冲 200 条持久化并脱敏；<code>Bridge.report()</code> 顶栏标「已降级」，不弹窗打断对局。</span></div>
+  </div>
+
+  <h2>五、里程碑状态（对照归档第四章）</h2>
+  <div class="card">
+    <table>
+      <tr><th>里程碑</th><th>内容</th><th>状态</th></tr>
+      <tr><td class="k">M0</td><td>六阶段设计规格冻结</td><td><span class="st done">已完成</span></td></tr>
+      <tr><td class="k">M1</td><td>Tauri 骨架 + RegisterHotKey + 30 计时器 + HUD 四态 + 全套容错</td><td><span class="st done">已完成</span></td></tr>
+      <tr><td class="k">M2</td><td>Data Dragon 全量中文数据 / 构建期预置 / 兜底、等级估算、三档急速</td><td><span class="st done">阶段 8 完成</span></td></tr>
+      <tr><td class="k">M3</td><td>双状态穿透 / 置顶复位、多显示器 DPI、色盲友好、提示音、缩放</td><td><span class="st done">阶段 9 完成</span></td></tr>
+      <tr><td class="k">M4</td><td>充能分层、独立急速、局内换技能、社区包 / 自定义 JSON</td><td><span class="st done">阶段 10 完成</span></td></tr>
+      <tr><td class="k">M5</td><td>热键冲突检测与改键、检查更新、打包与测试清单</td><td><span class="st now">阶段 11 完成，12 收尾</span></td></tr>
+    </table>
+  </div>
+
+  <h2>六、阶段决策摘要</h2>
+  <div class="card">
+    <table>
+      <tr><th>阶段</th><th>主题</th><th>锁定决策</th></tr>
+      <tr><td class="k">1</td><td>需求边界与合规</td><td>完全离线手动；敌方 5 人 × (Q/W/E/R+D/F) = 30 槽位；透明叠加；可运行桌面程序</td></tr>
+      <tr><td class="k">2</td><td>交互与快捷键</td><td>Alt+1~5 选目标、Alt+技能 标记；开局配置窗口选人；撤销 / ±5s / 覆盖 / 重置全套容错</td></tr>
+      <tr><td class="k">3</td><td>冷却数据模型</td><td>三层数据源；三档急速 + 等级估算 + 单技能覆盖；手动检查更新；特殊机制全套</td></tr>
+      <tr><td class="k">4</td><td>技术架构选型</td><td>Tauri + WebView2；RegisterHotKey 而非全局钩子；双状态窗口；免安装单 exe</td></tr>
+      <tr><td class="k">5</td><td>界面与叠加体验</td><td>左侧中部 5 行竖排；字母 + 秒数 + 进度条；四态配色 + 脉冲 + 色盲友好；中文名</td></tr>
+      <tr><td class="k">6</td><td>实现计划与交付</td><td>按里程碑逐步推进；先交 M1 可运行版本；手动测试清单；可运行程序 + 源码 / 速查卡 / 架构图</td></tr>
+      <tr><td class="k">7</td><td>工程基线与代码归位</td><td>重建标准 Tauri 骨架；双通道自适应；appDataDir JSON 落盘；可构建源码 + 浏览器回归版</td></tr>
+      <tr><td class="k">8</td><td>数据层 M2</td><td>构建期预置；全量 170+ 英雄；保持归档精度口径；仅手动检查更新</td></tr>
+      <tr><td class="k">9</td><td>窗口与视觉 M3</td><td>三态机自动切换；低频置顶复位 + DPI 自适应；形状与配色一起改；常用英雄简称表</td></tr>
+      <tr><td class="k">10</td><td>特殊机制 M4</td><td>内置常用充能表；急速纯用户设置；严格 schema 校验 + 同名覆盖；exportFile 双通道</td></tr>
+      <tr><td class="k">11</td><td>健壮性与配置 M5</td><td>分级持久化日志；Rust 回传注册失败列表；统一 report + 顶栏告警；独立 profile.json</td></tr>
+      <tr><td class="k">12</td><td>打包验收与交付</td><td>直接尝试完整构建 exe；可勾选验收页面；严格按归档三组交付；回写归档 + 本地清单</td></tr>
+    </table>
+  </div>
+
+  <h2>七、阶段推进时间线</h2>
+  <div class="timeline">
+    <div class="tl"><b>01–06</b><span>归档六阶段设计，规格冻结 M0，M1 可运行版本交付</span></div>
+    <div class="tl"><b>07</b><span>工程基线：dist 四文件 + src-tauri，双通道与 appDataDir</span></div>
+    <div class="tl"><b>08</b><span>构建期预置 Data Dragon 全量中文数据</span></div>
+    <div class="tl"><b>09</b><span>三态机、DPI、冗余编码、英雄简称</span></div>
+    <div class="tl"><b>10</b><span>充能预设、严格校验、双通道导出</span></div>
+    <div class="tl"><b>11–12</b><span>日志 / 告警 / profile，打包验收与交付</span></div>
+  </div>
+
+  <footer>LOL CD Tracker · 可视化架构图 · 自包含单文件，双击即可查看 · 不读取游戏文件 / 不注入 / 不读内存 / 不抓包 / 不模拟输入</footer>
+</div>
+</body>
+</html>

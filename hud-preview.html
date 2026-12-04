@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL CD Tracker · M2/M4/M5 增量原型</title>
+<style>
+:root{
+  --bg:#080d14; --panel:rgba(13,21,32,.94); --panel2:rgba(18,29,43,.9);
+  --line:rgba(120,175,245,.16); --line2:rgba(120,175,245,.3);
+  --txt:#dbe7f4; --dim:#7f93aa; --accent:#59a9ff; --accent2:#8bd0ff;
+  --ready:#43d98a; --cooling:#ff7a5c; --soon:#ffc247;
+  --just:#7bffb0; --danger:#ff6b6b;
+  --mono:"Consolas","SFMono-Regular","Menlo",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font:13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body{background:radial-gradient(1100px 620px at 15% -12%,rgba(40,90,150,.28),transparent 62%),var(--bg)}
+button,input,select,textarea{font-family:inherit;font-size:12px;color:var(--txt)}
+button{background:rgba(89,169,255,.12);border:1px solid var(--line2);border-radius:6px;padding:6px 11px;cursor:pointer;transition:.15s}
+button:hover{background:rgba(89,169,255,.25);border-color:var(--accent)}
+button.primary{background:rgba(89,169,255,.24);border-color:var(--accent);color:#fff}
+button.ghost{background:transparent}
+button.danger{border-color:rgba(255,107,107,.5);color:#ffb3b3}
+input,select,textarea{background:#0b1522;border:1px solid var(--line2);border-radius:5px;padding:5px 8px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+a{color:var(--accent2)}
+.hide{display:none !important}
+
+#topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(20,34,52,.9),rgba(10,17,27,.75));position:sticky;top:0;z-index:30;backdrop-filter:blur(8px)}
+#topbar h1{font-size:14px;margin:0;font-weight:600;letter-spacing:.4px;white-space:nowrap}
+#topbar h1 small{color:var(--dim);font-weight:400;margin-left:8px;font-size:11px}
+.stat{display:flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:20px;background:rgba(8,15,24,.6);font-size:11px;color:var(--dim);white-space:nowrap}
+.stat b{color:var(--txt);font-family:var(--mono);font-weight:600}
+.stat.ok b{color:var(--ready)} .stat.warn b{color:var(--soon)}
+.spacer{flex:1}
+.tb-btns{display:flex;gap:6px;flex-wrap:wrap}
+
+#main{display:grid;grid-template-columns:minmax(420px,1fr) 330px;gap:16px;padding:16px;max-width:1180px;margin:0 auto;align-items:start}
+@media(max-width:900px){#main{grid-template-columns:1fr}}
+
+/* ---------- HUD ---------- */
+.hud-wrap{position:relative}
+#hud{background:linear-gradient(160deg,rgba(12,22,34,.96),rgba(8,14,22,.97));border:1px solid var(--line2);
+  border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04);
+  transform-origin:top left;overflow:hidden;transition:box-shadow .2s}
+#hud.float{position:fixed;z-index:50;width:430px;box-shadow:0 24px 70px rgba(0,0,0,.8),0 0 0 1px rgba(89,169,255,.25)}
+.hud-head{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(89,169,255,.14),transparent);cursor:move;user-select:none}
+.hud-head .dot{width:8px;height:8px;border-radius:50%;background:var(--ready);box-shadow:0 0 10px var(--ready)}
+.hud-head .t{font-size:11px;letter-spacing:1.5px;color:var(--accent2);font-weight:600}
+.hud-head .hint{color:var(--dim);font-size:10px;margin-left:auto}
+.hud-body{padding:10px 12px 12px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:7px;border:1px solid transparent;margin-bottom:5px;transition:.18s}
+.row:last-child{margin-bottom:0}
+.row.target{border-color:rgba(89,169,255,.55);background:rgba(89,169,255,.09);box-shadow:inset 3px 0 0 var(--accent)}
+.champ{width:96px;flex:none;display:flex;align-items:center;gap:7px;min-width:0}
+.badge{width:20px;height:20px;flex:none;border-radius:5px;background:rgba(89,169,255,.16);border:1px solid var(--line2);
+  display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:var(--accent2)}
+.row.target .badge{background:var(--accent);color:#04121f;border-color:var(--accent)}
+.cname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skills{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1;min-width:0}
+.sk{position:relative;height:46px;border:1px solid var(--line);border-radius:6px;background:rgba(8,15,24,.7);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;transition:.18s}
+.sk .k{font-family:var(--mono);font-size:10px;color:var(--dim);line-height:1.1}
+.sk .v{font-family:var(--mono);font-size:14px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.sk .chg{position:absolute;top:2px;right:4px;font-size:9px;font-family:var(--mono);color:var(--dim)}
+.sk .bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--cooling);transition:width .1s linear}
+.sk.ready{border-color:rgba(67,217,138,.5);background:rgba(67,217,138,.09)}
+.sk.ready .v{color:var(--ready)} .sk.ready .k{color:rgba(67,217,138,.8)}
+.sk.cooling{border-color:rgba(255,122,92,.38)}
+.sk.cooling .v{color:#ffb49e}
+.sk.soon{border-color:rgba(255,194,71,.75);background:rgba(255,194,71,.12);animation:pulse 1s infinite}
+.sk.soon .v{color:var(--soon)}
+.sk.just{border-color:var(--just);background:rgba(123,255,176,.18);box-shadow:0 0 14px rgba(123,255,176,.35);animation:pulse .6s 2}
+.sk.just .v{color:var(--just)}
+.sk.empty{opacity:.35}
+@keyframes pulse{50%{opacity:.62}}
+.hud-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);
+  font-size:10px;color:var(--dim);background:rgba(6,11,18,.5)}
+.hud-foot .key{font-family:var(--mono);color:var(--accent2);background:rgba(89,169,255,.1);border:1px solid var(--line);border-radius:3px;padding:1px 5px}
+
+/* ---------- side ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;margin-bottom:12px;overflow:hidden}
+.card>h2{margin:0;padding:9px 12px;font-size:11px;letter-spacing:1px;color:var(--accent2);font-weight:600;
+  border-bottom:1px solid var(--line);background:rgba(89,169,255,.07);display:flex;align-items:center;gap:8px}
+.card>h2 .tag{margin-left:auto;font-size:9px;color:var(--dim);letter-spacing:0;font-weight:400}
+.card .body{padding:10px 12px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{text-align:left;padding:5px 4px;border-bottom:1px solid rgba(120,175,245,.09)}
+th{color:var(--dim);font-weight:500;font-size:10px}
+tr:last-child td{border-bottom:0}
+.ms{display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid rgba(120,175,245,.08);font-size:11px}
+.ms:last-child{border-bottom:0}
+.ms .id{font-family:var(--mono);color:var(--accent2);width:24px;flex:none}
+.ms .txt{flex:1;color:var(--dim);line-height:1.35}
+.ms .st{flex:none;font-size:10px;padding:1px 6px;border-radius:10px;border:1px solid var(--line2)}
+.st.done{color:var(--ready);border-color:rgba(67,217,138,.45);background:rgba(67,217,138,.08)}
+.st.part{color:var(--soon);border-color:rgba(255,194,71,.45);background:rgba(255,194,71,.08)}
+.st.new{color:var(--accent);border-color:rgba(89,169,255,.5);background:rgba(89,169,255,.1)}
+.st.todo{color:var(--dim)}
+#log{height:150px;overflow:auto;font-family:var(--mono);font-size:10px;line-height:1.65;color:var(--dim)}
+#log div{border-bottom:1px dotted rgba(120,175,245,.08);padding:1px 0}
+#log .hl{color:var(--accent2)}
+.field{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11px}
+.field label{width:82px;flex:none;color:var(--dim)}
+.field input,.field select{flex:1;min-width:0}
+.mini{font-size:10px;color:var(--dim);line-height:1.6;margin:6px 0 0}
+
+/* ---------- modal ---------- */
+.mask{position:fixed;inset:0;background:rgba(3,7,12,.72);z-index:80;display:grid;place-items:center;padding:20px;backdrop-filter:blur(3px)}
+.modal{width:min(680px,96vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line2);
+  border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+.modal .mh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);
+  background:rgba(89,169,255,.07);position:sticky;top:0;z-index:2}
+.modal .mh h3{margin:0;font-size:13px;font-weight:600}
+.modal .mh .x{margin-left:auto}
+.modal .mb{padding:14px 16px}
+.modal .mf{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.setup-row{display:grid;grid-template-columns:26px 1fr 1fr 1fr;gap:7px;align-items:center;margin-bottom:7px}
+.setup-row .no{font-family:var(--mono);color:var(--accent2);text-align:center}
+.keys-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+.keys-grid .field{margin:0}
+.keys-grid .field label{width:100px}
+.dd-progress{height:5px;background:#0b1522;border-radius:3px;overflow:hidden;margin-top:8px}
+.dd-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+textarea{width:100%;min-height:120px;resize:vertical;font-family:var(--mono);font-size:11px}
+.err{color:#ff9b9b;font-size:11px;margin-top:6px;min-height:16px}
+.chip{display:inline-block;padding:1px 7px;border:1px solid var(--line2);border-radius:10px;font-size:10px;color:var(--dim);margin:0 4px 4px 0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--dim);margin-top:8px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>LOL CD Tracker <small>M2 / M4 / M5 增量原型 · 依据《设计全过程归档》</small></h1>
+  <div class="stat" id="stSource"><span>数据源</span><b id="srcName">内置演示表</b></div>
+  <div class="stat" id="stTime"><span>对局</span><b id="clock">00:00</b></div>
+  <div class="stat" id="stLevel"><span>估算等级</span><b id="lvl">1</b></div>
+  <div class="stat" id="stTarget"><span>当前目标</span><b id="tgt">1</b></div>
+  <div class="spacer"></div>
+  <div class="tb-btns">
+    <button id="btnSetup" class="primary">阵容配置 (Alt+P)</button>
+    <button id="btnSwap">局内换技能 (Alt+S)</button>
+    <button id="btnKeys">键位设置</button>
+    <button id="btnData">数据 / 同步</button>
+    <button id="btnStart">开始对局</button>
+    <button id="btnFloat" class="ghost">浮层模式</button>
+    <button id="btnHelp" class="ghost">说明</button>
+  </div>
+</div>
+
+<div id="main">
+  <div class="hud-wrap">
+    <div id="hud">
+      <div class="hud-head" id="hudHead">
+        <span class="dot"></span><span class="t">ENEMY COOLDOWNS</span>
+        <span class="hint" id="hudHint">Alt+1~5 选目标 · Alt+Q/W/E/R/D/F 标记</span>
+      </div>
+      <div class="hud-body" id="hudBody"></div>
+      <div class="hud-foot">
+        <span class="key">Alt+Z</span>撤销 <span class="key">Alt+-/=</span>±5s <span class="key">Alt+0</span>置就绪
+        <span class="key">Alt+F12</span>清空 <span class="key">Alt+\</span>隐藏
+        <span style="margin-left:auto" id="hudScale">缩放 100%</span>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--ready)"></i>就绪</span>
+      <span><i style="background:var(--cooling)"></i>冷却中</span>
+      <span><i style="background:var(--soon)"></i>≤5s 即将就绪</span>
+      <span><i style="background:var(--just)"></i>刚就绪（脉冲 + 提示音）</span>
+      <span id="scaleBox" style="margin-left:auto;display:flex;align-items:center;gap:6px">
+        缩放 <input id="scale" type="range" min="70" max="150" value="100" style="width:110px">
+      </span>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>里程碑状态 <span class="tag">对照归档第四章</span></h2>
+      <div class="body" id="msList"></div>
+    </div>
+    <div class="card">
+      <h2>参数 <span class="tag">M2 / M4</span></h2>
+      <div class="body">
+        <div class="field"><label>英雄技能急速</label>
+          <select id="hasteChamp">
+            <option value="0">无（0）</option><option value="30">中（30）</option>
+            <option value="60">高（60）</option><option value="custom">自定义…</option>
+          </select></div>
+        <div class="field"><label>召唤师技能急速</label>
+          <select id="hasteSum">
+            <option value="0">无（0）</option><option value="15">中（15）</option>
+            <option value="30">高（30）</option><option value="custom">自定义…</option>
+          </select></div>
+        <div class="field"><label>技能等级</label>
+          <select id="rankMode"><option value="auto">按对局时间自动估算</option><option value="manual">手动锁定等级</option></select>
+          <select id="rankManual" class="hide" style="flex:0 0 62px">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select></div>
+        <div class="field"><label>提示音</label>
+          <select id="sound"><option value="1">开启</option><option value="0">关闭</option></select></div>
+        <div class="field"><label>充能默认层</label>
+          <select id="chargeDefault"><option value="1">1 层（常规）</option><option value="2">2 层</option><option value="3">3 层</option></select></div>
+        <p class="mini">实际 CD = 基础 CD ÷ (1 + 技能急速/100)；基础 CD 按技能等级取档。召唤师技能使用独立急速档。单技能可在「阵容配置」里手动覆盖准确秒数。</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>操作日志 <span class="tag">最近 60 条</span></h2>
+      <div class="body"><div id="log"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="mask hide" id="mask">
+  <!-- 阵容配置 -->
+  <div class="modal hide" id="mSetup">
+    <div class="mh"><h3>开局阵容配置</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini" style="margin-top:0">在 BP / 加载界面完成录入，进游戏后纯键盘操作。每行为一名敌方英雄，D/F 为召唤师技能。</p>
+      <div id="setupRows"></div>
+      <div class="field" style="margin-top:12px"><label>单技能覆盖</label>
+        <select id="ovSlot" style="flex:0 0 110px"></select>
+        <select id="ovKey" style="flex:0 0 64px"><option>Q</option><option>W</option><option>E</option><option>R</option><option>D</option><option>F</option></select>
+        <input id="ovVal" type="number" step="0.5" min="0.5" placeholder="准确秒数，留空=清除">
+        <button id="ovSet">设置</button></div>
+      <p class="mini">覆盖值优先级最高，用于填入已确认的对方真实 CD（例如从观战/回放读到的数值）。</p>
+    </div>
+    <div class="mf"><button id="btnDemo">载入演示阵容</button><button class="primary" id="btnSaveSetup">保存阵容</button></div>
+  </div>
+
+  <!-- 局内换技能 -->
+  <div class="modal hide" id="mSwap">
+    <div class="mh"><h3>局内换技能（启封的秘籍 / 换召唤师技能）</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <div class="field"><label>目标英雄</label><select id="swSlot"></select></div>
+      <div class="field"><label>替换槽位</label><select id="swKey"><option value="D">D</option><option value="F">F</option></select></div>
+      <div class="field"><label>换成</label><select id="swSpell"></select></div>
+      <p class="mini">替换后该槽位计时器重置，之前记录的冷却作废。对应归档 M4「局内换技能」。</p>
+    </div>
+    <div class="mf"><button class="primary" id="btnDoSwap">确认替换</button></div>
+  </div>
+
+  <!-- 键位 -->
+  <div class="modal hide" id="mKeys">
+    <div class="mh"><h3>热键冲突检测与改键</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini" style="margin-top:0">所有热键均为 Alt + 单键。输入框内填写单个字符（如 <b>Q</b>）或功能键（<b>F12</b>）。保存时会检测重复并拒绝冲突组合。</p>
+      <div class="keys-grid" id="keysGrid"></div>
+      <div class="err" id="keysErr"></div>
+    </div>
+    <div class="mf"><button id="btnResetKeys">恢复默认</button><button class="primary" id="btnSaveKeys">保存键位</button></div>
+  </div>
+
+  <!-- 数据 -->
+  <div class="modal hide" id="mData">
+    <div class="mh"><h3>数据源 / 同步 / 自定义 JSON</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <div id="ddInfo" class="mini"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button id="btnDdCurrent" class="primary">同步当前阵容（Data Dragon）</button>
+        <button id="btnDdAll">同步全量英雄</button>
+        <button id="btnDdCheck">手动检查更新</button>
+        <button id="btnExport" class="ghost">导出当前数据表</button>
+      </div>
+      <div class="dd-progress"><i id="ddBar"></i></div>
+      <div class="err" id="ddErr"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <p class="mini" style="margin-top:0"><b>社区包 / 自定义 JSON 导入</b>：接受下面两种结构，合并后覆盖同名条目，优先级高于内置表与 Data Dragon 缓存。</p>
+      <textarea id="jsonBox" spellcheck="false" placeholder='{"champions":{"Ahri":{"name":"阿狸","Q":[11,10.5,10,9.5,9],"W":[...],"E":[...],"R":[130,110,90]}},"summoners":{"Flash":{"name":"闪现","cd":300}}}'></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button id="btnImport">粘贴导入</button>
+        <label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <input type="file" id="fileImport" accept=".json,application/json" style="display:none">选择 .json 文件
+        </label>
+        <button id="btnClearCustom" class="danger">清除自定义覆盖</button>
+      </div>
+      <div class="err" id="jsonErr"></div>
+      <p class="mini">对应归档 M2（Data Dragon 全量拉取/缓存/兜底、手动检查更新）、M4（社区包 / 自定义 JSON）、M5（手动检查更新）。联网失败时自动回退内置演示表，全程离线可用。</p>
+    </div>
+  </div>
+
+  <!-- 帮助 -->
+  <div class="modal hide" id="mHelp">
+    <div class="mh"><h3>说明</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini">本页是《设计全过程归档》M1 已交付能力之后的<b>增量原型</b>，浏览器双击即运行，不依赖 Node/Rust 构建，也不需要联网（联网仅用于同步官方数据）。</p>
+      <p class="mini"><b>本次新增</b>：Data Dragon 拉取 + 本地缓存 + 内置兜底、按对局时间估算技能等级、三档技能急速与召唤师技能独立急速、单技能 CD 覆盖、充能分层计时、局内换技能、社区包 / 自定义 JSON 导入、热键冲突检测与改键、就绪提示音、缩放与浮层窗口。</p>
+      <p class="mini"><b>仍需 Windows 实机</b>：Win32 <code>RegisterHotKey</code> 全局注册、鼠标穿透与置顶复位、多显示器 DPI、管理员权限（UIPI）、exe 打包与 12 项手动验收。这些属于归档 M3 / M5 的原生部分，浏览器原型无法覆盖。</p>
+      <p class="mini"><b>合规红线不变</b>：不读取游戏文件、不注入进程、不读内存/网络包、不模拟输入；所有技能使用由玩家手动按键录入，工具等价于「纸笔 + 秒表」。</p>
+      <div class="legend" style="margin-top:10px">
+        <span class="chip">30 槽位 = 5 英雄 × Q/W/E/R/D/F</span>
+        <span class="chip">计时 = max(0, readyAt − now)，切屏不累积误差</span>
+        <span class="chip">Alt 组合只监听、不拦截</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   LOL CD Tracker — M2 / M4 / M5 增量原型
+   依据《设计全过程归档》规格。自包含，无外部依赖。
+   ========================================================= */
+'use strict';
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
+const fmt = s => { const m=Math.floor(s/60), x=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'); };
+
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem('lolcd.'+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('lolcd.'+k,JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem('lolcd.'+k); }catch(e){} }
+};
+
+/* ---------- 内置精简表演示数据（离线兜底） ---------- */
+function R(base,step,n){ const out=[]; for(let i=0;i<(n||5);i++) out.push(+(base-step*i).toFixed(1)); return out; }
+const BUILTIN_CHAMPS = {
+  Ahri:      {name:'阿狸',   Q:R(11,.5), W:R(9,.5),  E:R(12,.5), R:R(130,20,3)},
+  Yasuo:     {name:'亚索',   Q:R(4,.15),W:R(26,1),  E:R(5,.25),R:R(80,15,3)},
+  Zed:       {name:'劫',     Q:R(6,.25),W:R(20,1),  E:R(5,.25),R:R(120,20,3)},
+  LeeSin:    {name:'李青',   Q:R(10,.5),W:R(14,.5), E:R(10,.5),R:R(110,20,3)},
+  Jinx:      {name:'金克丝', Q:R(9,.3), W:R(10,.5), E:R(24,1), R:R(90,15,3)},
+  Thresh:    {name:'锤石',   Q:R(20,1), W:R(22,1),  E:R(9,.5), R:R(120,20,3)},
+  Lux:       {name:'拉克丝', Q:R(11,.5),W:R(11,.5), E:R(10,.5),R:R(80,10,3)},
+  Ashe:      {name:'艾希',   Q:R(7,.3), W:R(18,1),  E:R(30,2), R:R(100,15,3)},
+  Graves:    {name:'格雷福斯',Q:R(11,.5),W:R(22,1), E:R(16,.5),R:R(100,15,3)},
+  Leona:     {name:'蕾欧娜', Q:R(6,.25),W:R(14,.5), E:R(10,.5),R:R(90,15,3)},
+  Morgana:   {name:'莫甘娜', Q:R(10,.5),W:R(12,.5), E:R(18,1), R:R(110,15,3)},
+  Lulu:      {name:'璐璐',   Q:R(7,.25),W:R(16,.5), E:R(10,.5),R:R(110,15,3)},
+  Kaisa:     {name:'卡莎',   Q:R(9,.4), W:R(12,.5), E:R(16,.5),R:R(110,15,3)},
+  Ezreal:    {name:'伊泽瑞尔',Q:R(5,.2),W:R(12,.5), E:R(19,.75),R:R(120,15,3)},
+  Darius:    {name:'德莱厄斯',Q:R(9,.5),W:R(7,.25),E:R(24,1), R:R(120,20,3)},
+  Garen:     {name:'盖伦',   Q:R(8,.3), W:R(24,1),  E:R(9,.3), R:R(120,20,3)},
+  Malphite:  {name:'墨菲特', Q:R(8,.3), W:R(12,.5), E:R(7,.25),R:R(130,20,3)},
+  Orianna:   {name:'奥莉安娜',Q:R(6,.25),W:R(9,.4), E:R(9,.4), R:R(110,15,3)},
+  Syndra:    {name:'辛德拉', Q:R(4,.15),W:R(12,.5), E:R(15,.5),R:R(120,20,3)},
+  Katarina:  {name:'卡特琳娜',Q:R(11,.5),W:R(15,.5),E:R(14,.5),R:R(90,15,3)},
+  Fizz:      {name:'菲兹',   Q:R(8,.3), W:R(10,.4), E:R(16,.5),R:R(100,15,3)},
+  Annie:     {name:'安妮',   Q:R(8,.3), W:R(8,.3),  E:R(14,.5),R:R(120,20,3)},
+  Viego:     {name:'佛耶戈', Q:R(5,.2), W:R(12,.5), E:R(20,1), R:R(120,20,3)},
+  Yone:      {name:'永恩',   Q:R(4,.15),W:R(16,.5), E:R(16,.5),R:R(120,20,3)},
+  Nautilus:  {name:'诺提勒斯',Q:R(18,.75),W:R(12,.5),E:R(9,.4),R:R(120,20,3)},
+  Janna:     {name:'迦娜',   Q:R(12,.5),W:R(8,.3), E:R(16,.5),R:R(120,20,3)},
+  Vayne:     {name:'薇恩',   Q:R(4,.15),W:R(6,.25),E:R(20,1), R:R(100,15,3)},
+  Irelia:    {name:'艾瑞莉娅',Q:R(11,.5),W:R(20,1), E:R(16,.5),R:R(125,20,3)},
+  Aatrox:    {name:'亚托克斯',Q:R(13,.5),W:R(20,1), E:R(9,.4), R:R(120,20,3)}
+};
+const BUILTIN_SUMS = {
+  Flash:   {name:'闪现', cd:300}, Ignite:{name:'点燃',cd:180}, Teleport:{name:'传送',cd:360},
+  Smite:   {name:'惩戒', cd:90},  Exhaust:{name:'虚弱',cd:180}, Barrier:{name:'屏障',cd:180},
+  Cleanse: {name:'净化', cd:210}, Ghost:{name:'疾跑',cd:210}, Heal:{name:'治疗',cd:240},
+  Mark:    {name:'标记', cd:80}
+};
+/* 演示用的充能技能示例（归档 M4 充能分层计时） */
+const BUILTIN_CHARGES = { 'Smite':2, 'Ahri:R':2, 'Yone:E':1 };
+
+const DEFAULT_KEYS = {
+  t1:'1',t2:'2',t3:'3',t4:'4',t5:'5',
+  mQ:'Q',mW:'W',mE:'E',mR:'R',mD:'D',mF:'F',
+  undo:'Z',minus:'-',plus:'=',ready:'0',reset:'F12',config:'P',swap:'S',hide:'\\'
+};
+const KEY_LABELS = {
+  t1:'选目标 1',t2:'选目标 2',t3:'选目标 3',t4:'选目标 4',t5:'选目标 5',
+  mQ:'标记 Q',mW:'标记 W',mE:'标记 E',mR:'标记 R',mD:'标记 D',mF:'标记 F',
+  undo:'撤销',minus:'−5 秒',plus:'+5 秒',ready:'手动置就绪',reset:'一键清空',
+  config:'阵容配置',swap:'局内换技能',hide:'隐藏 HUD'
+};
+const KEYS_ALL = ['Q','W','E','R','D','F'];
+
+/* ---------- state ---------- */
+function freshSlot(champ,d,f){ return {champ:champ||'',d:d||'Flash',f:f||'Ignite',timers:{}}; }
+const DEMO_SLOTS = [
+  freshSlot('Ahri','Flash','Ignite'), freshSlot('Yasuo','Flash','Teleport'),
+  freshSlot('LeeSin','Smite','Flash'), freshSlot('Jinx','Flash','Heal'),
+  freshSlot('Thresh','Ignite','Flash')
+];
+
+const state = {
+  slots: LS.get('slots', null) || JSON.parse(JSON.stringify(DEMO_SLOTS)),
+  target: 0,
+  undo: [],
+  last: null,
+  startAt: Date.now(),
+  running: true,
+  autoLevel: true,
+  manualRank: 1,
+  hasteChamp: 0,
+  hasteSum: 0,
+  sound: true,
+  chargeDefault: 1,
+  overrides: LS.get('overrides', {}),
+  hotkeys: Object.assign({}, DEFAULT_KEYS, LS.get('hotkeys', {})),
+  custom: LS.get('custom', null),
+  dd: LS.get('dd', null),
+  hidden: false,
+  floatPos: LS.get('floatPos', {x:40,y:120}),
+  scale: LS.get('scale', 100),
+  justUntil: {},
+  prevRemaining: {},
+  logs: []
+};
+
+/* ---------- 数据层（M2） ---------- */
+function champTable(){
+  const base = {};
+  for(const k in BUILTIN_CHAMPS) base[k] = BUILTIN_CHAMPS[k];
+  if(state.dd && state.dd.champions) Object.assign(base, state.dd.champions);
+  if(state.custom && state.custom.champions) Object.assign(base, state.custom.champions);
+  return base;
+}
+function sumTable(){
+  const base = {};
+  for(const k in BUILTIN_SUMS) base[k] = BUILTIN_SUMS[k];
+  if(state.dd && state.dd.summoners) Object.assign(base, state.dd.summoners);
+  if(state.custom && state.custom.summoners) Object.assign(base, state.custom.summoners);
+  return base;
+}
+function getChamp(id){ return champTable()[id] || null; }
+function getSum(id){ return sumTable()[id] || null; }
+function champOptions(){
+  const t=champTable(); return Object.keys(t).sort((a,b)=>(t[a].name||a).localeCompare(t[b].name||b,'zh'));
+}
+function sumOptions(){
+  const t=sumTable(); return Object.keys(t).sort((a,b)=>(t[a].name||a).localeCompare(t[b].name||b,'zh'));
+}
+function sourceLabel(){
+  if(state.custom && (state.custom.champions||state.custom.summoners)) {
+    if(state.dd) return '自定义覆盖 + DDragon '+(state.dd.ver||'');
+    return '内置表 + 自定义覆盖';
+  }
+  if(state.dd) return 'Data Dragon '+(state.dd.ver||'')+'（本地缓存）';
+  return '内置演示表（离线兜底）';
+}
+
+/* 按对局时间估算等级与技能档位（M2） */
+function levelFromTime(sec){ return clamp(Math.floor(sec/60*0.8)+1, 1, 18); }
+function rankFor(key){
+  if(!state.autoLevel) return key==='R' ? clamp(state.manualRank,1,3) : state.manualRank;
+  const lvl = levelFromTime((Date.now()-state.startAt)/1000);
+  if(key==='R') return lvl>=16?3:(lvl>=11?2:1);
+  return clamp(Math.ceil(lvl/3.6),1,5);
+}
+function baseCD(slot,key){
+  if(key==='D'||key==='F'){
+    const id = slot[key.toLowerCase()];
+    const s = getSum(id);
+    return s ? s.cd : 300;
+  }
+  const c = getChamp(slot.champ);
+  if(!c) return 12;
+  const arr = c[key] || [10];
+  const r = rankFor(key);
+  return arr[clamp(r-1,0,arr.length-1)];
+}
+function effectiveCD(slot,key){
+  const ovKey = slot.champ+':'+key;
+  const ov = state.overrides[ovKey];
+  let base = (ov!==undefined && ov!==null && ov!=='') ? Number(ov) : baseCD(slot,key);
+  if(!isFinite(base)||base<=0) base = baseCD(slot,key);
+  const haste = (key==='D'||key==='F') ? state.hasteSum : state.hasteChamp;
+  return Math.max(0.5, +(base/(1+haste/100)).toFixed(2));
+}
+function chargeMax(slot,key){
+  const ck = slot.champ+':'+key;
+  const sk = (key==='D'||key==='F') ? slot[key.toLowerCase()] : null;
+  const fromBuiltin = sk && BUILTIN_CHARGES[sk] ? BUILTIN_CHARGES[sk] : (BUILTIN_CHARGES[ck]||0);
+  const custom = (state.custom && state.custom.charges) ? (state.custom.charges[ck]||state.custom.charges[sk]||0) : 0;
+  return Math.max(1, custom || fromBuiltin || state.chargeDefault);
+}
+
+/* ---------- 计时核心 ---------- */
+function remaining(t,now){
+  if(!t) return 0;
+  if(t.kind==='charge'){
+    while(t.queue.length && t.queue[0]<=now){ t.queue.shift(); t.available=Math.min(t.max,t.available+1); }
+    if(t.available>0) return 0;
+    return t.queue.length ? Math.max(0,(t.queue[0]-now)/1000) : 0;
+  }
+  return Math.max(0,(t.readyAt-now)/1000);
+}
+function snapshot(){ return JSON.parse(JSON.stringify(state.slots)); }
+function pushUndo(){ state.undo.push(snapshot()); if(state.undo.length>40) state.undo.shift(); }
+function undo(){
+  if(!state.undo.length){ log('无撤销记录'); return; }
+  state.slots = state.undo.pop(); log('撤销上一次标记','hl'); renderRows();
+}
+function adjust(delta){
+  if(!state.last){ log('请先标记一个技能'); return; }
+  const {si,key}=state.last, t=state.slots[si].timers[key];
+  if(!t){ log('该槽位无计时'); return; }
+  pushUndo();
+  if(t.kind==='charge'){
+    t.queue = t.queue.map(x=>Math.max(Date.now(), x+delta*1000));
+  } else {
+    t.readyAt = Math.max(Date.now(), t.readyAt+delta*1000);
+  }
+  log((delta>0?'+':'')+delta+'s → 目标'+(si+1)+' '+key,'hl');
+}
+function forceReady(){
+  if(!state.last){ log('请先标记一个技能'); return; }
+  const {si,key}=state.last;
+  pushUndo(); state.slots[si].timers[key]=null;
+  state.justUntil[si+':'+key]=Date.now()+3000;
+  log('手动置就绪 → 目标'+(si+1)+' '+key,'hl');
+}
+function resetAll(){
+  pushUndo();
+  state.slots.forEach(s=>{ s.timers={}; });
+  state.last=null; log('一键清空全部计时器','hl');
+}
+function mark(si,key){
+  const s=state.slots[si];
+  if(!s.champ){ log('目标 '+(si+1)+' 未配置英雄'); return; }
+  const cd=effectiveCD(s,key), now=Date.now(), max=chargeMax(s,key);
+  pushUndo();
+  if(max>1){
+    let t = s.timers[key];
+    if(!t || t.kind!=='charge') t={kind:'charge',max:max,available:max,queue:[],recharge:cd,total:cd};
+    t.max=max; t.recharge=cd; t.total=cd;
+    if(t.available<=0){ log('目标'+(si+1)+' '+key+' 充能耗尽，未记录'); state.undo.pop(); return; }
+    t.available--; t.queue.push(now+cd*1000); t.queue.sort((a,b)=>a-b);
+    s.timers[key]=t;
+    log('标记 目标'+(si+1)+' '+key+' → '+cd.toFixed(1)+'s（充能 '+t.available+'/'+max+'）');
+  } else {
+    s.timers[key]={kind:'single',readyAt:now+cd*1000,total:cd};
+    log('标记 目标'+(si+1)+' '+key+' → '+cd.toFixed(1)+'s');
+  }
+  state.last={si,key};
+  renderRows();
+}
+
+/* ---------- 渲染 ---------- */
+function renderRows(){
+  const body=$('#hudBody'); body.innerHTML='';
+  const tbl=champTable(), st=sumTable();
+  state.slots.forEach((s,si)=>{
+    const row=document.createElement('div');
+    row.className='row'+(si===state.target?' target':''); row.dataset.si=si;
+    const cname = s.champ ? (tbl[s.champ] ? tbl[s.champ].name : s.champ) : '未配置';
+    const badge=document.createElement('div'); badge.className='champ';
+    badge.innerHTML='<span class="badge">'+(si+1)+'</span><span class="cname" title="'+cname+'">'+cname+'</span>';
+    row.appendChild(badge);
+    const grid=document.createElement('div'); grid.className='skills';
+    KEYS_ALL.forEach(key=>{
+      const sk=document.createElement('div'); sk.className='sk'; sk.dataset.key=key;
+      const label = key;
+      let sub='';
+      if(key==='D'||key==='F'){ const o=st[s[key.toLowerCase()]]; sub=o?o.name.slice(0,2):''; }
+      sk.innerHTML='<span class="k">'+label+(sub?'<br><span style="font-size:8px;opacity:.65">'+sub+'</span>':'')+'</span>'+
+                   '<span class="v">就绪</span><span class="chg"></span><i class="bar"></i>';
+      grid.appendChild(sk);
+    });
+    row.appendChild(grid); body.appendChild(row);
+  });
+  updateHUD(Date.now(), true);
+}
+function updateHUD(now, force){
+  const st=sumTable();
+  state.slots.forEach((s,si)=>{
+    const row=$('#hudBody .row[data-si="'+si+'"]'); if(!row) return;
+    KEYS_ALL.forEach(key=>{
+      const el=row.querySelector('.sk[data-key="'+key+'"]'); if(!el) return;
+      const t=s.timers[key];
+      const rem=remaining(t,now);
+      const total = t ? t.total : 0;
+      const prev = state.prevRemaining[si+':'+key];
+      let cls='ready', val='就绪', chg='';
+      if(rem>5){ cls='cooling'; val=Math.ceil(rem)+'s'; }
+      else if(rem>0){ cls='soon'; val=rem.toFixed(1)+'s'; }
+      else {
+        cls='ready'; val='就绪';
+        if(prev>0 && (state.justUntil[si+':'+key]||0)>now) cls='just';
+        if(prev>0 && !(state.justUntil[si+':'+key]>now)){
+          state.justUntil[si+':'+key]=now+3000; cls='just';
+          if(state.sound) beep();
+        }
+      }
+      if(t && t.kind==='charge') chg=t.available+'/'+t.max;
+      if(!s.champ) cls+=' empty';
+      el.className='sk '+cls;
+      el.querySelector('.v').textContent=val;
+      el.querySelector('.chg').textContent=chg;
+      el.querySelector('.bar').style.width = total>0 ? (clamp(rem/total,0,1)*100)+'%' : '0%';
+      state.prevRemaining[si+':'+key]=rem;
+    });
+  });
+  $('#clock').textContent = fmt((now-state.startAt)/1000);
+  const lvl=levelFromTime((now-state.startAt)/1000);
+  $('#lvl').textContent = state.autoLevel ? lvl : (state.manualRank+' 档');
+  $('#tgt').textContent = (state.target+1)+' 号';
+  $('#srcName').textContent = sourceLabel();
+  $('#stSource').className='stat'+(state.dd?' ok':' warn');
+}
+let audioCtx=null;
+function beep(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type='sine'; o.frequency.value=880;
+    g.gain.setValueAtTime(.001,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.12,audioCtx.currentTime+.01);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+.2);
+  }catch(e){}
+}
+function log(msg,cls){
+  const t=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  state.logs.unshift('<div><span style="opacity:.5">'+t+'</span> <span class="'+(cls||'')+'">'+msg+'</span></div>');
+  if(state.logs.length>60) state.logs.pop();
+  $('#log').innerHTML=state.logs.join('');
+}
+
+/* ---------- 里程碑 ---------- */
+const MS=[
+  ['M0','六阶段设计规格冻结','done'],
+  ['M1','Tauri 骨架 + RegisterHotKey + 30 计时器 + HUD 四态 + 容错','done'],
+  ['M2','Data Dragon 拉取/缓存/兜底 · 按等级估算 CD · 三档急速换算','new'],
+  ['M3','窗口穿透/置顶复位 · 色盲友好 · 提示音 · 缩放与多显示器 DPI','part'],
+  ['M4','充能分层 · 召唤师独立急速 · 局内换技能 · 社区包/自定义 JSON','new'],
+  ['M5','热键冲突检测与改键 · 手动检查更新 · 打包与测试清单','new']
+];
+function renderMS(){
+  $('#msList').innerHTML=MS.map(m=>'<div class="ms"><span class="id">'+m[0]+'</span>'+
+    '<span class="txt">'+m[1]+'</span><span class="st '+m[2]+'">'+
+    ({done:'已完成',part:'部分完成',new:'本次新增',todo:'待做'}[m[2]])+'</span></div>').join('');
+}
+
+/* ---------- 弹窗 ---------- */
+function openModal(id){ $('#mask').classList.remove('hide'); $$('.modal').forEach(m=>m.classList.add('hide')); $(id).classList.remove('hide'); }
+function closeModal(){ $('#mask').classList.add('hide'); $$('.modal').forEach(m=>m.classList.add('hide')); }
+$('#mask').addEventListener('click',e=>{ if(e.target.id==='mask'||e.target.hasAttribute('data-close')) closeModal(); });
+$$('[data-close]').forEach(b=>b.addEventListener('click',closeModal));
+
+/* 阵容配置 */
+function buildSetup(){
+  const champs=champOptions(), sums=sumOptions();
+  const box=$('#setupRows'); box.innerHTML='';
+  state.slots.forEach((s,i)=>{
+    const row=document.createElement('div'); row.className='setup-row';
+    const opt=(list,cur,tbl)=>list.map(v=>{
+      const n=tbl&&tbl[v]&&tbl[v].name ? tbl[v].name+' · ' : '';
+      return '<option value="'+v+'"'+(v===cur?' selected':'')+'>'+n+v+'</option>';
+    }).join('');
+    row.innerHTML='<span class="no">'+(i+1)+'</span>'+
+      '<select data-i="'+i+'" data-f="champ">'+opt(champs,s.champ,champTable())+'</select>'+
+      '<select data-i="'+i+'" data-f="d">'+opt(sums,s.d,sumTable())+'</select>'+
+      '<select data-i="'+i+'" data-f="f">'+opt(sums,s.f,sumTable())+'</select>';
+    box.appendChild(row);
+  });
+  const ov=$('#ovSlot'); ov.innerHTML=state.slots.map((s,i)=>'<option value="'+i+'">目标 '+(i+1)+' · '+(s.champ||'未配置')+'</option>').join('');
+}
+$('#btnSetup').onclick=()=>{ buildSetup(); openModal('#mSetup'); };
+$('#btnDemo').onclick=()=>{ state.slots=JSON.parse(JSON.stringify(DEMO_SLOTS)); buildSetup(); log('载入演示阵容'); };
+$('#btnSaveSetup').onclick=()=>{
+  $$('#setupRows select').forEach(sel=>{
+    const i=+sel.dataset.i, f=sel.dataset.f; state.slots[i][f]=sel.value;
+  });
+  LS.set('slots',state.slots); log('阵容已保存'); renderRows(); closeModal();
+};
+$('#ovSet').onclick=()=>{
+  const si=+$('#ovSlot').value, key=$('#ovKey').value, v=$('#ovVal').value.trim();
+  const k=state.slots[si].champ+':'+key;
+  if(v===''){ delete state.overrides[k]; log('清除覆盖 目标'+(si+1)+' '+key); }
+  else { state.overrides[k]=Number(v); log('覆盖 目标'+(si+1)+' '+key+' → '+v+'s'); }
+  LS.set('overrides',state.overrides); $('#ovVal').value='';
+};
+
+/* 局内换技能（M4） */
+function buildSwap(){
+  $('#swSlot').innerHTML=state.slots.map((s,i)=>'<option value="'+i+'">目标 '+(i+1)+' · '+(s.champ||'未配置')+'</option>').join('');
+  const sums=sumOptions();
+  $('#swSpell').innerHTML=sums.map(v=>'<option value="'+v+'">'+(sumTable()[v].name||v)+'</option>').join('');
+}
+$('#btnSwap').onclick=()=>{ buildSwap(); openModal('#mSwap'); };
+$('#btnDoSwap').onclick=()=>{
+  const si=+$('#swSlot').value, key=$('#swKey').value, sp=$('#swSpell').value;
+  pushUndo(); state.slots[si][key.toLowerCase()]=sp; state.slots[si].timers[key]=null;
+  LS.set('slots',state.slots); renderRows(); log('局内换技能 → 目标'+(si+1)+' '+key+' = '+(getSum(sp).name||sp),'hl'); closeModal();
+};
+
+/* 键位（M5） */
+function buildKeys(){
+  $('#keysGrid').innerHTML=Object.keys(DEFAULT_KEYS).map(k=>
+    '<div class="field"><label>'+KEY_LABELS[k]+'</label><input data-k="'+k+'" value="'+
+    String(state.hotkeys[k]).replace(/"/g,'&quot;')+'" maxlength="4"></div>').join('');
+  $('#keysErr').textContent='';
+}
+$('#btnKeys').onclick=()=>{ buildKeys(); openModal('#mKeys'); };
+$('#btnResetKeys').onclick=()=>{ state.hotkeys=Object.assign({},DEFAULT_KEYS); LS.set('hotkeys',state.hotkeys); buildKeys(); log('键位恢复默认'); };
+$('#btnSaveKeys').onclick=()=>{
+  const next={}, seen={}, dup=[];
+  $$('#keysGrid input').forEach(inp=>{
+    const k=inp.dataset.k, v=inp.value.trim().toUpperCase();
+    next[k]=v; if(v){ if(seen[v]) dup.push(v); seen[v]=1; }
+  });
+  if(dup.length){ $('#keysErr').textContent='冲突：Alt+'+[...new Set(dup)].join('、Alt+')+' 被多个动作占用，请修改后再保存。'; return; }
+  const empty=Object.keys(next).filter(k=>!next[k]);
+  if(empty.length){ $('#keysErr').textContent='有 '+empty.length+' 个键位为空，请填写。'; return; }
+  state.hotkeys=next; LS.set('hotkeys',next); log('键位已保存'); closeModal();
+};
+
+/* 数据 / Data Dragon（M2 / M4 / M5） */
+function ddInfo(){
+  const d=state.dd;
+  $('#ddInfo').innerHTML = d
+    ? '当前缓存：<b>Data Dragon '+(d.ver||'?')+'</b> · 英雄 '+(Object.keys(d.champions||{}).length)+' 个 · 同步于 '+(d.ts?new Date(d.ts).toLocaleString('zh-CN'):'未知')+'。自定义覆盖 '+(state.custom?Object.keys(state.custom.champions||{}).length:0)+' 条。'
+    : '当前使用<b>内置精简表演示数据</b>（'+(Object.keys(BUILTIN_CHAMPS).length)+' 个英雄）。点击「同步」从 Riot 官方公开 CDN 拉取，结果写入浏览器本地缓存，之后全程离线可用。';
+  $('#ddErr').textContent=''; $('#ddBar').style.width='0';
+}
+$('#btnData').onclick=()=>{ ddInfo(); openModal('#mData'); };
+function ddFetch(url){ return fetch(url,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }); }
+function ddVersion(){ return ddFetch('https://ddragon.leagueoflegends.com/api/versions.json').then(v=>v[0]); }
+function ddChampion(ver,id){
+  return ddFetch('https://ddragon.leagueoflegends.com/cdn/'+ver+'/data/zh_CN/champion/'+id+'.json')
+    .then(j=>{
+      const d=j.data[id], out={name:d.name};
+      const keys=['Q','W','E','R'];
+      d.spells.forEach((sp,i)=>{ out[keys[i]]=sp.cooldown.map(x=>Number(x)||0); });
+      return out;
+    });
+}
+function ddSummoners(ver){
+  return ddFetch('https://ddragon.leagueoflegends.com/cdn/'+ver+'/data/zh_CN/summoner.json')
+    .then(j=>{
+      const out={};
+      for(const id in j.data){ const d=j.data[id];
+        const cd=(d.cooldown&&d.cooldown[0])?Number(d.cooldown[0]):(d.cooldownBurn?parseFloat(d.cooldownBurn):0);
+        if(cd>0) out[id]={name:d.name,cd:cd};
+      }
+      return out;
+    });
+}
+async function syncDD(all){
+  const err=e=>{ $('#ddErr').textContent='同步失败：'+(e&&e.message?e.message:'网络不可达')+'。已保留原有内置/缓存数据，离线功能不受影响。'; };
+  try{
+    $('#ddErr').textContent='正在获取版本…'; $('#ddBar').style.width='8%';
+    const ver=await ddVersion();
+    $('#ddBar').style.width='18%';
+    let ids=[];
+    if(all){
+      const list=await ddFetch('https://ddragon.leagueoflegends.com/cdn/'+ver+'/data/zh_CN/champion.json');
+      ids=Object.keys(list.data);
+    } else {
+      ids=[...new Set(state.slots.map(s=>s.champ).filter(Boolean))];
+    }
+    const champions={};
+    const CONC=6;
+    for(let i=0;i<ids.length;i+=CONC){
+      const batch=ids.slice(i,i+CONC);
+      const res=await Promise.allSettled(batch.map(id=>ddChampion(ver,id)));
+      res.forEach((r,j)=>{ if(r.status==='fulfilled') champions[batch[j]]=r.value; });
+      $('#ddBar').style.width=(18+Math.min(72,(i+CONC)/ids.length*72))+'%';
+      $('#ddErr').textContent='已拉取 '+Object.keys(champions).length+' / '+ids.length+' 个英雄…';
+    }
+    let summoners={};
+    try{ summoners=await ddSummoners(ver); }catch(e){}
+    state.dd={ver:ver,ts:Date.now(),champions:champions,summoners:summoners,all:!!all};
+    LS.set('dd',state.dd);
+    $('#ddBar').style.width='100%';
+    $('#ddErr').textContent='完成：Data Dragon '+ver+'，英雄 '+Object.keys(champions).length+' 个'+(all?'（全量）':'（当前阵容）')+'，已写入本地缓存。';
+    log('Data Dragon 同步完成 '+ver+' · '+Object.keys(champions).length+' 英雄','hl');
+    renderRows(); ddInfo();
+  }catch(e){ err(e); }
+}
+$('#btnDdCurrent').onclick=()=>syncDD(false);
+$('#btnDdAll').onclick=()=>syncDD(true);
+$('#btnDdCheck').onclick=async()=>{
+  try{
+    $('#ddErr').textContent='检查中…';
+    const ver=await ddVersion();
+    const cur=state.dd&&state.dd.ver;
+    $('#ddErr').textContent = cur ? (ver===cur?'已是最新版本 '+ver:'发现新版本 '+ver+'（当前 '+cur+'），可点击同步更新') : '最新版本 '+ver+'，尚未拉取，可点击同步';
+  }catch(e){ $('#ddErr').textContent='检查失败：网络不可达，继续使用本地缓存/内置表。'; }
+};
+$('#btnExport').onclick=()=>{
+  const data={champions:champTable(),summoners:sumTable(),charges:state.custom?state.custom.charges||{}:BUILTIN_CHARGES,overrides:state.overrides};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='lol-cd-data.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000); log('导出当前数据表');
+};
+function applyCustom(obj){
+  if(!obj||typeof obj!=='object') throw new Error('不是合法的 JSON 对象');
+  const c={};
+  if(obj.champions) c.champions=obj.champions;
+  else if(obj.Q||obj.W||obj.E||obj.R) c.champions={CUSTOM:obj};
+  else { for(const k in obj){ if(obj[k]&&typeof obj[k]==='object'&&(obj[k].Q||obj[k].W)) (c.champions=c.champions||{})[k]=obj[k]; } }
+  if(obj.summoners) c.summoners=obj.summoners;
+  if(obj.charges) c.charges=obj.charges;
+  if(obj.overrides) c.overrides=obj.overrides;
+  if(!c.champions&&!c.summoners&&!c.charges&&!c.overrides) throw new Error('未识别到 champions / summoners / charges / overrides 字段');
+  state.custom=c; LS.set('custom',c);
+  if(c.overrides){ Object.assign(state.overrides,c.overrides); LS.set('overrides',state.overrides); }
+  renderRows(); ddInfo();
+  log('导入自定义 JSON · '+Object.keys(c.champions||{}).length+' 英雄 / '+Object.keys(c.summoners||{}).length+' 召唤师技能','hl');
+}
+$('#btnImport').onclick=()=>{
+  try{ applyCustom(JSON.parse($('#jsonBox').value)); $('#jsonErr').textContent='导入成功。'; }
+  catch(e){ $('#jsonErr').textContent='导入失败：'+e.message; }
+};
+$('#fileImport').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ applyCustom(JSON.parse(r.result)); $('#jsonErr').textContent='文件导入成功：'+f.name; }
+                 catch(err){ $('#jsonErr').textContent='文件导入失败：'+err.message; } };
+  r.readAsText(f); e.target.value='';
+};
+$('#btnClearCustom').onclick=()=>{
+  LS.del('custom'); state.custom=null; renderRows(); ddInfo();
+  $('#jsonErr').textContent='已清除自定义覆盖。'; log('清除自定义覆盖');
+};
+
+/* 帮助 */
+$('#btnHelp').onclick=()=>openModal('#mHelp');
+
+/* ---------- 参数控件 ---------- */
+$('#hasteChamp').onchange=e=>{
+  const v=e.target.value;
+  if(v==='custom'){ const n=prompt('输入英雄技能急速数值（0–150）：',String(state.hasteChamp));
+    if(n!==null){ state.hasteChamp=clamp(Number(n)||0,0,150); }
+    const sel=$('#hasteChamp'); const opt=[...sel.options].find(o=>o.value==String(state.hasteChamp));
+    if(opt) sel.value=opt.value; else { const o=document.createElement('option'); o.value=String(state.hasteChamp); o.textContent='自定义（'+state.hasteChamp+'）'; sel.appendChild(o); sel.value=o.value; }
+  } else state.hasteChamp=Number(v);
+  log('英雄技能急速 → '+state.hasteChamp);
+};
+$('#hasteSum').onchange=e=>{
+  const v=e.target.value;
+  if(v==='custom'){ const n=prompt('输入召唤师技能急速数值（0–150）：',String(state.hasteSum));
+    if(n!==null) state.hasteSum=clamp(Number(n)||0,0,150);
+    const sel=$('#hasteSum'); const o=document.createElement('option'); o.value=String(state.hasteSum); o.textContent='自定义（'+state.hasteSum+'）'; sel.appendChild(o); sel.value=o.value;
+  } else state.hasteSum=Number(v);
+  log('召唤师技能急速 → '+state.hasteSum);
+};
+$('#rankMode').onchange=e=>{ state.autoLevel=e.target.value==='auto'; $('#rankManual').classList.toggle('hide',state.autoLevel);
+  log('等级模式 → '+(state.autoLevel?'按对局时间估算':'手动锁定')); };
+$('#rankManual').onchange=e=>{ state.manualRank=Number(e.target.value); log('手动技能档位 → '+state.manualRank); };
+$('#sound').onchange=e=>{ state.sound=e.target.value==='1'; log('提示音 → '+(state.sound?'开':'关')); };
+$('#chargeDefault').onchange=e=>{ state.chargeDefault=Number(e.target.value); log('默认充能层 → '+state.chargeDefault); };
+
+/* ---------- 缩放 / 浮层 ---------- */
+function applyScale(){ $('#hud').style.transform='scale('+(state.scale/100)+')'; $('#hudScale').textContent='缩放 '+state.scale+'%'; }
+$('#scale').oninput=e=>{ state.scale=Number(e.target.value); LS.set('scale',state.scale); applyScale(); };
+$('#scale').value=state.scale; applyScale();
+$('#btnFloat').onclick=()=>{
+  const h=$('#hud'); const on=!h.classList.contains('float');
+  h.classList.toggle('float',on);
+  if(on){ h.style.left=state.floatPos.x+'px'; h.style.top=state.floatPos.y+'px'; h.style.width='430px'; }
+  else { h.style.left=''; h.style.top=''; h.style.width=''; }
+  $('#btnFloat').textContent=on?'退出浮层':'浮层模式';
+  log(on?'切换为可拖拽浮层窗口（模拟透明置顶 HUD）':'退出浮层模式');
+};
+(function drag(){
+  const head=$('#hudHead'), h=$('#hud'); let sx=0,sy=0,ox=0,oy=0,on=false;
+  head.addEventListener('pointerdown',e=>{
+    if(!h.classList.contains('float')) return;
+    on=true; sx=e.clientX; sy=e.clientY; ox=parseFloat(h.style.left)||0; oy=parseFloat(h.style.top)||0;
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener('pointermove',e=>{
+    if(!on) return;
+    const x=clamp(ox+e.clientX-sx,0,window.innerWidth-120), y=clamp(oy+e.clientY-sy,0,window.innerHeight-60);
+    h.style.left=x+'px'; h.style.top=y+'px'; state.floatPos={x:x,y:y}; LS.set('floatPos',state.floatPos);
+  });
+  head.addEventListener('pointerup',()=>{ on=false; });
+})();
+
+/* ---------- 全局热键 ---------- */
+function normKey(e){
+  let k=e.key;
+  if(k===' '||k==='Spacebar') return 'SPACE';
+  if(k.length===1) return k.toUpperCase();
+  return k.toUpperCase();
+}
+document.addEventListener('keydown',e=>{
+  if(!e.altKey) return;
+  const tag=(e.target.tagName||'').toUpperCase();
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
+  const k=normKey(e);
+  const hk=state.hotkeys;
+  const action=Object.keys(hk).find(a=>hk[a]===k);
+  if(!action) return;
+  e.preventDefault();
+  if(action.startsWith('t') && action.length===2){ const i=Number(action[1])-1; state.target=i; renderRows(); log('切换目标 → '+(i+1)+' 号','hl'); return; }
+  if(action.startsWith('m') && action.length===2){ mark(state.target,action[1]); return; }
+  switch(action){
+    case 'undo': undo(); break;
+    case 'minus': adjust(-5); break;
+    case 'plus': adjust(5); break;
+    case 'ready': forceReady(); break;
+    case 'reset': resetAll(); break;
+    case 'config': buildSetup(); openModal('#mSetup'); break;
+    case 'swap': buildSwap(); openModal('#mSwap'); break;
+    case 'hide':
+      state.hidden=!state.hidden;
+      $('#hud').style.visibility=state.hidden?'hidden':'visible';
+      log(state.hidden?'隐藏 HUD':'显示 HUD'); break;
+  }
+});
+
+/* ---------- 顶栏按钮 ---------- */
+$('#btnStart').onclick=()=>{ state.startAt=Date.now(); state.running=true; log('对局计时重置'); };
+
+/* ---------- 演示态预置计时器 ---------- */
+function seedDemo(){
+  const now=Date.now();
+  const seed=[['Ahri','Q',18],['Ahri','R',95],['Yasuo','E',4],['Jinx','F',140],['Thresh','Q',11]];
+  seed.forEach(([champ,key,rem])=>{
+    const i=state.slots.findIndex(s=>s.champ===champ);
+    if(i>=0) state.slots[i].timers[key]={kind:'single',readyAt:now+rem*1000,total:rem};
+  });
+  /* 预置一个两层充能技能（惩戒），让 M4 充能分层计时在打开页面时即可见 */
+  const li=state.slots.findIndex(s=>s.champ==='LeeSin');
+  if(li>=0) state.slots[li].timers.D={kind:'charge',max:2,available:1,queue:[now+32*1000],recharge:90,total:90};
+}
+if(!LS.get('seeded',false)){ seedDemo(); LS.set('slots',state.slots); LS.set('seeded',true); }
+
+/* ---------- 启动 ---------- */
+renderMS(); renderRows(); ddInfo();
+log('原型已启动 · 数据源 '+sourceLabel(),'hl');
+log('提示：Alt+1~5 选目标，Alt+Q/W/E/R/D/F 标记技能');
+setInterval(()=>updateHUD(Date.now()),100);
+</script>
+</body>
+</html>

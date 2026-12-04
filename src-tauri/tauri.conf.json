@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/1",
+  "build": {
+    "beforeDevCommand": "",
+    "beforeBuildCommand": "node scripts/fetch-dd.mjs",
+    "devPath": "../dist",
+    "distDir": "../dist",
+    "withGlobalTauri": true
+  },
+  "package": {
+    "productName": "LOL CD Tracker",
+    "version": "0.1.0"
+  },
+  "tauri": {
+    "allowlist": {
+      "all": false,
+      "fs": {
+        "all": true,
+        "scope": ["$APPDATA/lol-cd/*"],
+        "readFile": true,
+        "writeFile": true,
+        "createDir": true,
+        "removeFile": true
+      },
+      "window": { "all": true }
+    },
+    "bundle": {
+      "active": true,
+      "targets": "all",
+      "identifier": "com.local.lolcdtracker",
+      "icon": ["icons/icon.ico", "icons/icon.png"]
+    },
+    "security": {
+      "csp": null
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "LOL CD Tracker",
+        "width": 460,
+        "height": 430,
+        "minWidth": 360,
+        "minHeight": 280,
+        "resizable": true,
+        "fullscreen": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "center": false,
+        "x": 24,
+        "y": 180
+      }
+    ]
+  }
+}

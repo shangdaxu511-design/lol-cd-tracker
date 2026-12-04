@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+*.zip
+build-attempt.log
+.archive-*
+.fix-*
+.hotkey-*
+.DS_Store
+Thumbs.db

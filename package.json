@@ -1,0 +1,14 @@
+{
+  "name": "lol-cd-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "External cooldown stopwatch for League of Legends (manual input only)",
+  "scripts": {
+    "fetch-dd": "node scripts/fetch-dd.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^1.5.0"
+  }
+}

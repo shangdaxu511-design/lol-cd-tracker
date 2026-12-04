@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL CD Tracker · Tauri 工程版</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="topbar">
+  <h1>LOL CD Tracker <small>M2 / M4 / M5 增量原型 · 依据《设计全过程归档》</small></h1>
+  <div class="stat" id="stSource"><span>数据源</span><b id="srcName">内置演示表</b></div>
+  <div class="stat" id="stTime"><span>对局</span><b id="clock">00:00</b></div>
+  <div class="stat" id="stLevel"><span>估算等级</span><b id="lvl">1</b></div>
+  <div class="stat" id="stTarget"><span>当前目标</span><b id="tgt">1</b></div>
+  <div class="stat" id="stChannel"><span>运行通道</span><b id="chan">浏览器回退</b></div>
+  <div class="stat" id="stHealth"><span>状态</span><b id="health">正常</b></div>
+  <div class="spacer"></div>
+  <div class="tb-btns">
+    <button id="btnSetup" class="primary">阵容配置 (Alt+P)</button>
+    <button id="btnSwap">局内换技能 (Alt+S)</button>
+    <button id="btnKeys">键位设置</button>
+    <button id="btnData">数据 / 同步</button>
+    <button id="btnStart">开始对局</button>
+    <button id="btnFloat" class="ghost">浮层模式</button>
+    <button id="btnHelp" class="ghost">说明</button>
+  </div>
+</div>
+
+<div id="main">
+  <div class="hud-wrap">
+    <div id="hud">
+      <div class="hud-head" id="hudHead">
+        <span class="dot"></span><span class="t">ENEMY COOLDOWNS</span>
+        <span class="hint" id="hudHint">Alt+1~5 选目标 · Alt+Q/W/E/R/D/F 标记</span>
+      </div>
+      <div class="hud-body" id="hudBody"></div>
+      <div class="hud-foot">
+        <span class="key">Alt+Z</span>撤销 <span class="key">Alt+-/=</span>±5s <span class="key">Alt+0</span>置就绪
+        <span class="key">Alt+F12</span>清空 <span class="key">Alt+\</span>隐藏
+        <span style="margin-left:auto" id="hudScale">缩放 100%</span>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--ready)"></i>就绪</span>
+      <span><i style="background:var(--cooling)"></i>冷却中</span>
+      <span><i style="background:var(--soon)"></i>≤5s 即将就绪</span>
+      <span><i style="background:var(--just)"></i>刚就绪（脉冲 + 提示音）</span>
+      <span>冗余编码：✓ 就绪 · 虚线 冷却 · ! 即将就绪</span>
+      <span id="scaleBox" style="margin-left:auto;display:flex;align-items:center;gap:6px">
+        缩放 <input id="scale" type="range" min="70" max="150" value="100" style="width:110px">
+      </span>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>里程碑状态 <span class="tag">对照归档第四章</span></h2>
+      <div class="body" id="msList"></div>
+    </div>
+    <div class="card">
+      <h2>参数 <span class="tag">M2 / M4</span></h2>
+      <div class="body">
+        <div class="field"><label>英雄技能急速</label>
+          <select id="hasteChamp">
+            <option value="0">无（0）</option><option value="30">中（30）</option>
+            <option value="60">高（60）</option><option value="custom">自定义…</option>
+          </select></div>
+        <div class="field"><label>召唤师技能急速</label>
+          <select id="hasteSum">
+            <option value="0">无（0）</option><option value="15">中（15）</option>
+            <option value="30">高（30）</option><option value="custom">自定义…</option>
+          </select></div>
+        <div class="field"><label>技能等级</label>
+          <select id="rankMode"><option value="auto">按对局时间自动估算</option><option value="manual">手动锁定等级</option></select>
+          <select id="rankManual" class="hide" style="flex:0 0 62px">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select></div>
+        <div class="field"><label>提示音</label>
+          <select id="sound"><option value="1">开启</option><option value="0">关闭</option></select></div>
+        <div class="field"><label>充能默认层</label>
+          <select id="chargeDefault"><option value="1">1 层（常规）</option><option value="2">2 层</option><option value="3">3 层</option></select></div>
+        <p class="mini">实际 CD = 基础 CD ÷ (1 + 技能急速/100)；基础 CD 按技能等级取档。召唤师技能使用独立急速档。单技能可在「阵容配置」里手动覆盖准确秒数。</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>操作日志 <span class="tag">最近 60 条</span></h2>
+      <div class="body"><div id="log"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="mask hide" id="mask">
+  <!-- 阵容配置 -->
+  <div class="modal hide" id="mSetup">
+    <div class="mh"><h3>开局阵容配置</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini" style="margin-top:0">在 BP / 加载界面完成录入，进游戏后纯键盘操作。每行为一名敌方英雄，D/F 为召唤师技能。</p>
+      <div id="setupRows"></div>
+      <div class="field" style="margin-top:12px"><label>单技能覆盖</label>
+        <select id="ovSlot" style="flex:0 0 110px"></select>
+        <select id="ovKey" style="flex:0 0 64px"><option>Q</option><option>W</option><option>E</option><option>R</option><option>D</option><option>F</option></select>
+        <input id="ovVal" type="number" step="0.5" min="0.5" placeholder="准确秒数，留空=清除">
+        <button id="ovSet">设置</button></div>
+      <p class="mini">覆盖值优先级最高，用于填入已确认的对方真实 CD（例如从观战/回放读到的数值）。</p>
+    </div>
+    <div class="mf"><button id="btnDemo">载入演示阵容</button><button class="primary" id="btnSaveSetup">保存阵容</button></div>
+  </div>
+
+  <!-- 局内换技能 -->
+  <div class="modal hide" id="mSwap">
+    <div class="mh"><h3>局内换技能（启封的秘籍 / 换召唤师技能）</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <div class="field"><label>目标英雄</label><select id="swSlot"></select></div>
+      <div class="field"><label>替换槽位</label><select id="swKey"><option value="D">D</option><option value="F">F</option></select></div>
+      <div class="field"><label>换成</label><select id="swSpell"></select></div>
+      <div class="field"><label>计时处理</label><label style="display:flex;align-items:center;gap:6px;color:var(--txt);font-size:11px"><input type="checkbox" id="swKeep" style="flex:none"> 保留该槽位当前计时（默认清空）</label></div>
+      <p class="mini">对应归档 M4「局内换技能」（启封的秘籍）。替换会写入撤销栈，可用 Alt+Z 回退；勾选保留时旧计时继续按新技能显示。</p>
+    </div>
+    <div class="mf"><button class="primary" id="btnDoSwap">确认替换</button></div>
+  </div>
+
+  <!-- 键位 -->
+  <div class="modal hide" id="mKeys">
+    <div class="mh"><h3>热键冲突检测与改键</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini" style="margin-top:0">所有热键均为 Alt + 单键。输入框内填写单个字符（如 <b>Q</b>）或功能键（<b>F12</b>）。保存时会检测重复并拒绝冲突组合。</p>
+      <div class="keys-grid" id="keysGrid"></div>
+      <div class="err" id="keysErr"></div>
+    </div>
+    <div class="mf"><button id="btnResetKeys">恢复默认</button><button class="primary" id="btnSaveKeys">保存键位</button></div>
+  </div>
+
+  <!-- 数据 -->
+  <div class="modal hide" id="mData">
+    <div class="mh"><h3>数据源 / 同步 / 自定义 JSON</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <div id="ddInfo" class="mini"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button id="btnDdCheck" class="primary">手动检查更新（仅比对版本号）</button>
+        <button id="btnExport" class="ghost">导出当前数据表</button>
+      </div>
+      <p class="mini">数据由构建期脚本 <code>scripts/fetch-dd.mjs</code> 预置，运行期不拉取任何游戏或网络数据；需要更新版本时在电脑端重跑 <code>pnpm fetch-dd</code> 并重新打包。</p>
+      <div class="dd-progress"><i id="ddBar"></i></div>
+      <div class="err" id="ddErr"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <p class="mini" style="margin-top:0"><b>社区包 / 自定义 JSON 导入</b>：接受 <code>champions</code> / <code>summoners</code> / <code>charges</code> / <code>overrides</code> 及 <code>schemaVersion</code>。阶段 10 起启用严格校验（字段白名单、CD 0~600、充能层数 1~10），非法项整份拒绝并提示原因；合法项同名覆盖，优先级最高。</p>
+      <textarea id="jsonBox" spellcheck="false" placeholder='{"champions":{"Ahri":{"name":"阿狸","Q":[11,10.5,10,9.5,9],"W":[...],"E":[...],"R":[130,110,90]}},"summoners":{"Flash":{"name":"闪现","cd":300}}}'></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button id="btnImport">粘贴导入</button>
+        <label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <input type="file" id="fileImport" accept=".json,application/json" style="display:none">选择 .json 文件
+        </label>
+        <button id="btnClearCustom" class="danger">清除自定义覆盖</button>
+      </div>
+      <div class="err" id="jsonErr"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <p class="mini" style="margin-top:0"><b>配置快照（profile.json）</b>：键位 / 急速档 / 缩放 / 位置 / 阵容，与数据表分离，可导出、导入或恢复默认。日志为三级环形缓冲，持久化到 appDataDir 且已脱敏。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+        <button id="btnProfileExport">导出配置快照</button>
+        <label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <input type="file" id="fileProfile" accept=".json,application/json" style="display:none">导入配置快照
+        </label>
+        <button id="btnProfileReset" class="danger">恢复默认配置</button>
+        <button id="btnLogExport" class="ghost">导出日志</button>
+      </div>
+      <div class="err" id="profileErr"></div>
+      <p class="mini">对应归档 M2（Data Dragon 全量数据 / 构建期预置 / 兜底、手动检查更新）、M4（社区包 / 自定义 JSON）。优先级：构建期预置 &gt; 内置精简表演示表 &gt; 自定义覆盖（最高）。运行期不联网。</p>
+    </div>
+  </div>
+
+  <!-- 帮助 -->
+  <div class="modal hide" id="mHelp">
+    <div class="mh"><h3>说明</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini">本页是《设计全过程归档》M1 已交付能力之后的<b>增量原型</b>，浏览器双击即运行，不依赖 Node/Rust 构建，也不需要联网（联网仅用于同步官方数据）。</p>
+      <p class="mini"><b>本次新增</b>：Data Dragon 拉取 + 本地缓存 + 内置兜底、按对局时间估算技能等级、三档技能急速与召唤师技能独立急速、单技能 CD 覆盖、充能分层计时、局内换技能、社区包 / 自定义 JSON 导入、热键冲突检测与改键、就绪提示音、缩放与浮层窗口。</p>
+      <p class="mini"><b>仍需 Windows 实机</b>：Win32 <code>RegisterHotKey</code> 全局注册、鼠标穿透与置顶复位、多显示器 DPI、管理员权限（UIPI）、exe 打包与 12 项手动验收。这些属于归档 M3 / M5 的原生部分，浏览器原型无法覆盖。</p>
+      <p class="mini"><b>合规红线不变</b>：不读取游戏文件、不注入进程、不读内存/网络包、不模拟输入；所有技能使用由玩家手动按键录入，工具等价于「纸笔 + 秒表」。</p>
+      <div class="legend" style="margin-top:10px">
+        <span class="chip">30 槽位 = 5 英雄 × Q/W/E/R/D/F</span>
+        <span class="chip">计时 = max(0, readyAt − now)，切屏不累积误差</span>
+        <span class="chip">Alt 组合只监听、不拦截</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="dd-data.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

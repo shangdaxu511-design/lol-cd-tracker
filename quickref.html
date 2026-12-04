@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL CD Tracker · 键位速查卡与使用说明</title>
+<style>
+@page { size: A4 portrait; margin: 12mm; }
+* { box-sizing: border-box; }
+body { margin:0; padding:20px; background:#e9eef5; color:#1c2635;
+  font:12px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+.sheet { max-width:210mm; margin:0 auto; background:#fff; padding:14mm 13mm;
+  box-shadow:0 8px 30px rgba(20,40,70,.16); border-radius:4px; }
+h1 { font-size:19px; margin:0 0 4px; letter-spacing:.5px; }
+.sub { color:#5b6b80; font-size:11px; margin-bottom:14px; }
+h2 { font-size:13px; margin:16px 0 7px; padding-bottom:4px;
+  border-bottom:2px solid #2f6fb5; color:#1d4e85; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:7px 20px; }
+table { width:100%; border-collapse:collapse; font-size:11.5px; }
+th,td { text-align:left; padding:4px 6px; border-bottom:1px solid #dde5ee; }
+th { background:#f2f6fb; color:#3b4c60; font-weight:600; font-size:10.5px; }
+td kbd { font:600 11px Consolas,monospace; background:#eaf1fa; border:1px solid #b9cfe8;
+  border-bottom-width:2px; border-radius:4px; padding:1px 6px; color:#17457c; white-space:nowrap; }
+.note { background:#f4f8fd; border-left:3px solid #2f6fb5; padding:8px 11px; margin:9px 0; font-size:11px; }
+.warn { background:#fff5f0; border-left-color:#d9633b; }
+ul { margin:6px 0; padding-left:18px; } li { margin:3px 0; }
+.states { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
+.st { border:1px solid #d7e1ec; border-radius:5px; padding:6px 8px; font-size:10.5px; }
+.st b { display:block; font-size:11px; margin-bottom:2px; }
+.chip { display:inline-block; border:1px solid #cfdcea; border-radius:10px;
+  padding:1px 7px; margin:0 3px 3px 0; font-size:10px; color:#3d5570; }
+footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
+  color:#7a8899; font-size:10px; display:flex; justify-content:space-between; }
+.noprint { text-align:center; margin-bottom:10px; }
+.noprint button { font:12px inherit; padding:6px 14px; border:1px solid #2f6fb5;
+  background:#2f6fb5; color:#fff; border-radius:5px; cursor:pointer; }
+@media print {
+  body { background:#fff; padding:0; }
+  .sheet { box-shadow:none; padding:0; max-width:none; border-radius:0; }
+  .noprint { display:none; }
+  h2 { margin-top:12px; }
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="noprint"><button onclick="window.print()">打印 / 存为 PDF（A4）</button></div>
+
+  <h1>LOL CD Tracker · 键位速查卡</h1>
+  <div class="sub">敌方技能冷却记录 · 外部秒表 / 电子纸笔 · 依据《设计全过程归档》· Data Dragon 16.23.1 构建期预置 · 2026-12-04</div>
+
+  <h2>一、默认热键（Alt 组合，可在「键位设置」里改）</h2>
+  <div class="grid">
+    <table>
+      <tr><th>动作</th><th>按键</th></tr>
+      <tr><td>选目标 1 ~ 5 号英雄</td><td><kbd>Alt+1</kbd> … <kbd>Alt+5</kbd></td></tr>
+      <tr><td>标记 Q / W / E / R</td><td><kbd>Alt+Q</kbd> <kbd>Alt+W</kbd> <kbd>Alt+E</kbd> <kbd>Alt+R</kbd></td></tr>
+      <tr><td>标记召唤师技能 D / F</td><td><kbd>Alt+D</kbd> <kbd>Alt+F</kbd></td></tr>
+      <tr><td>撤销上一次标记</td><td><kbd>Alt+Z</kbd></td></tr>
+      <tr><td>当前技能 ±5 秒</td><td><kbd>Alt+-</kbd> / <kbd>Alt+=</kbd></td></tr>
+    </table>
+    <table>
+      <tr><th>动作</th><th>按键</th></tr>
+      <tr><td>手动置就绪</td><td><kbd>Alt+0</kbd></td></tr>
+      <tr><td>一键清空全部计时</td><td><kbd>Alt+F12</kbd></td></tr>
+      <tr><td>开局阵容配置</td><td><kbd>Alt+P</kbd></td></tr>
+      <tr><td>局内换技能</td><td><kbd>Alt+S</kbd></td></tr>
+      <tr><td>隐藏 / 显示 HUD</td><td><kbd>Alt+\</kbd></td></tr>
+    </table>
+  </div>
+  <div class="note">热键只监听、不拦截：玩家裸按 <b>Q / W / E / R</b> 放技能完全不受影响。原生通道用 Win32 <code>RegisterHotKey</code> 只注册这几个 <code>Alt+</code> 组合，<b>不安装全局键盘钩子</b>；改键后会自动重新注册，被系统占用的组合会在键位表里标红。</div>
+
+  <h2>二、一局怎么用</h2>
+  <ul>
+    <li><b>开局前（BP / 加载界面，约 1~2 分钟）</b>：按 <kbd>Alt+P</kbd> 打开阵容配置，逐个选入敌方 5 名英雄及其 D / F 召唤师技能；保存后进游戏纯键盘、零鼠标操作。</li>
+    <li><b>对局中</b>：<kbd>Alt+1~5</kbd> 常驻选中目标 → 看到对方交技能就按对应 <kbd>Alt+技能</kbd> 标记一次。目标常驻，可连续标记同一英雄多个技能。</li>
+    <li><b>标错 / 估算不准</b>：<kbd>Alt+Z</kbd> 撤销、<kbd>Alt+-</kbd> / <kbd>Alt+=</kbd> 微调 ±5 秒、<kbd>Alt+0</kbd> 直接置就绪；也可在配置里对单个技能填入准确秒数（优先级最高）。</li>
+    <li><b>换技能 / 清空</b>：<kbd>Alt+S</kbd> 处理启封的秘籍（可选保留计时，替换可撤销）；<kbd>Alt+F12</kbd> 一键清空全部计时器。</li>
+    <li><b>下一局</b>：重新配置阵容，或按 <kbd>Alt+F12</kbd> 清空计时继续用。</li>
+  </ul>
+
+  <h2>三、四态怎么看（颜色 + 形状双编码，色盲友好）</h2>
+  <div class="states">
+    <div class="st"><b style="color:#2f9e63">✓ 就绪 · 绿</b>可用；左上角 ✓</div>
+    <div class="st"><b style="color:#2f6fb5">虚线 冷却中 · 蓝</b>进度条 + · 角标</div>
+    <div class="st"><b style="color:#b8860b">! 即将就绪 · 黄</b>≤5 秒，脉冲</div>
+    <div class="st"><b style="color:#d9702a">实线 刚就绪 · 橙</b>2px 发光边框 + 提示音</div>
+  </div>
+  <div class="note">不依赖颜色也能区分：就绪打 ✓、冷却中用虚线边框与进度条、≤5 秒加 ! 与脉冲、刚就绪用实线发光边框。充能技能（如惩戒 2 层）右上角显示 <b>层数 / 总层数</b>，层数耗尽时第三次标记会被拒绝并写日志。</div>
+
+  <h2>四、必须知道的前提</h2>
+  <div class="note warn">
+    <ul style="margin:0">
+      <li>LoL 必须设为 <b>无边框窗口</b>；全屏独占模式下第三方窗口无法叠加到游戏画面。</li>
+      <li>若 LoL 以管理员运行，插件同样要以管理员启动，否则 UIPI 会让热键失效。</li>
+      <li>数据来自 Riot 官方公开静态 CDN（Data Dragon），<b>不是游戏客户端文件</b>；构建期已预置，运行期不联网，对局中零请求。需要更新版本时在电脑端跑 <code>pnpm fetch-dd</code> 并重新打包。</li>
+      <li>技能急速与等级是<b>估算</b>（插件不读游戏数据），用三档预设 + 对局时间估算 + 单技能覆盖 + ±5 秒纠正偏差。</li>
+    </ul>
+  </div>
+
+  <h2>五、合规红线（不变）</h2>
+  <div>
+    <span class="chip">不读取游戏文件</span><span class="chip">不注入进程</span><span class="chip">不读内存</span>
+    <span class="chip">不抓网络包</span><span class="chip">不模拟输入</span><span class="chip">信息全部由玩家手动录入</span>
+  </div>
+  <div class="note">工具等价于「纸笔 + 秒表」，不产生自动化信息优势。所有「谁用了什么技能」由玩家按键录入，因此不触碰反作弊判定边界。</div>
+
+  <footer><span>LOL CD Tracker · 键位速查卡 / 使用说明</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
+</div>
+</body>
+</html>

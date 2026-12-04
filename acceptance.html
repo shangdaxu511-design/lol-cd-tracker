@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL CD Tracker · 12 项手动验收清单</title>
+<style>
+@page { size: A4 portrait; margin: 12mm; }
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#e9eef5;color:#1c2635;
+  font:12px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+.sheet{max-width:210mm;margin:0 auto;background:#fff;padding:14mm 13mm;
+  box-shadow:0 8px 30px rgba(20,40,70,.16);border-radius:4px}
+h1{font-size:19px;margin:0 0 4px} .sub{color:#5b6b80;font-size:11px;margin-bottom:14px}
+.bar{display:flex;align-items:center;gap:10px;margin:12px 0 18px;flex-wrap:wrap}
+.track{flex:1;min-width:180px;height:9px;background:#e3eaf3;border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:#2f9e63;transition:width .25s}
+#count{font:600 12px Consolas,monospace;color:#2f6fb5}
+#noteCount{font:600 11px Consolas,monospace;color:#a35a1e}
+button{font:11px inherit;padding:5px 11px;border:1px solid #2f6fb5;background:#2f6fb5;
+  color:#fff;border-radius:5px;cursor:pointer}
+button.ghost{background:#fff;color:#2f6fb5}
+h2{font-size:13px;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #2f6fb5;color:#1d4e85}
+.item{display:flex;gap:10px;padding:8px 9px;border:1px solid #dde5ee;border-radius:6px;
+  margin-bottom:6px;align-items:flex-start;background:#fff}
+.item input{width:15px;height:15px;flex:none;margin-top:2px;cursor:pointer}
+.item .body{flex:1;min-width:0}
+.item .t{font-weight:600;font-size:11.5px;display:block}
+.item .m{color:#5b6b80;font-size:10.5px;margin-top:2px;line-height:1.45;display:block}
+.tag{flex:none;font-size:9.5px;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.tag.local{background:#e6f5ec;color:#237a4c;border:1px solid #a9d9bf}
+.tag.real{background:#fff2e6;color:#a35a1e;border:1px solid #f0c79c}
+.item.done{background:#f7fbf8;border-color:#bfe3cd}
+.item.done .t{text-decoration:line-through;color:#6d8a79}
+.sop{margin-top:7px;padding:7px 9px;background:#f7fafd;border:1px solid #e2eaf3;border-radius:5px}
+.sop .lbl{display:block;font:700 10px "Segoe UI",sans-serif;color:#1d4e85;
+  letter-spacing:.4px;margin-bottom:3px}
+.sop ol{margin:3px 0 6px;padding-left:18px}
+.sop li{font-size:10.5px;line-height:1.5;color:#3a4859;margin-bottom:2px}
+.sop .exp{font-size:10.5px;line-height:1.45;color:#1d6b40;background:#eaf7ef;
+  border-left:2px solid #8ecfa7;padding:4px 7px;margin:4px 0 6px}
+.sop .rec{min-height:30px;padding:5px 7px;border:1px dashed #b9c9dc;border-radius:4px;
+  background:#fff;font:10.5px/1.5 inherit;white-space:pre-wrap;outline:none}
+.sop .rec:focus{border-color:#2f6fb5;background:#fbfdff}
+.sop .rec:empty::before{content:'点此填写实测结果 / 现象 / 结论…';color:#9aa9ba}
+.note{background:#f4f8fd;border-left:3px solid #2f6fb5;padding:8px 11px;margin:10px 0;font-size:10.5px}
+.warn{background:#fff5f0;border-left-color:#d9633b}
+footer{margin-top:16px;padding-top:8px;border-top:1px solid #dde5ee;color:#7a8899;font-size:10px;
+  display:flex;justify-content:space-between}
+@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:0;max-width:none}
+  .noprint{display:none}.sop{background:#fff}.sop .rec{border:1px solid #cbd6e3;min-height:26px}
+  .item,.sop{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button onclick="markLocal()">勾选本机已验证项</button>
+    <button class="ghost" onclick="clearAll()">清空全部</button>
+    <button class="ghost" onclick="window.print()">打印 / 存为 PDF</button>
+  </div>
+
+  <h1>LOL CD Tracker · 12 项手动验收清单</h1>
+  <div class="sub">依据《设计全过程归档》README 的 12 项清单，按本工程实际拆分为「本机已验证」与「需 Windows 实机」两组 · B 组每项附操作步骤 / 预期结果 / 实测记录框 · 进度自动保存在本机 · 2026-12-04</div>
+
+  <div class="bar">
+    <span id="count">0 / 12</span>
+    <div class="track"><i id="fill"></i></div>
+    <span id="noteCount">实机记录 0 / 4</span>
+    <span style="font-size:10px;color:#5b6b80">绿色 = 已勾选</span>
+  </div>
+
+  <h2>A 组 · 本机已验证（浏览器 / 无头浏览器 / Node 数据层，共 8 项）</h2>
+  <div id="localGroup"></div>
+
+  <h2>B 组 · 需 Windows 实机（共 4 项 · 每项含 SOP 与实测记录）</h2>
+  <div id="realGroup"></div>
+
+  <div class="note warn">B 组必须在装好 LoL 的 Windows 机器上、以管理员权限运行 exe 后实测。归档特别强调三项重点：<b>鼠标点击能穿透 HUD</b>、<b>裸按 Q 正常放技能且 Alt+Q 只触发标记</b>、<b>切屏 / 休眠后计时精度不累加误差</b>。若 LoL 以管理员运行而插件不是，UIPI 会让热键失效。</div>
+
+  <div class="note">阶段 13 升级：B 组 4 项各补「操作步骤 + 预期结果 + 实测记录」；记录框可直接点击填写，实时保存在本机，打印 / 存 PDF 时会一并输出。exe 可用 <code>RELEASE.md</code> 的 CI 路径取得，无需本机装 Rust。</div>
+
+  <div class="note">勾选状态保存在浏览器 localStorage（key <code>lolcd.acceptance</code>），实测记录在 <code>lolcd.acceptance.notes</code>；换设备不会同步，需要留档请打印或存为 PDF。归档阶段 6 你选择的验收方式即「手动测试清单」。</div>
+
+  <div class="note">修复记录（2026-12-04 18:30）：交付后实测发现浏览器回退通道把键位表 key（<code>t1~t5</code> / <code>mQ~mF</code>）直接当作命令 action，导致 <code>Alt+1~5</code> 切换目标与 <code>Alt+Q/W/E/R/D/F</code> 标记技能静默失效。已修正为统一协议映射，并用 Edge CDP 真实按键复现：<code>Alt+2 → 2 号</code>、<code>Alt+3 → 3 号</code>、<code>Alt+Q</code> 标记出 10s 倒计时、点击行亦可切换目标。用户复测已确认正常。</div>
+
+  <footer><span>LOL CD Tracker · 12 项手动验收清单</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
+</div>
+
+<script>
+'use strict';
+var ITEMS = [
+  {g:'local', t:'打开页面即见 5 行 30 槽位与预置倒计时', m:'数值平滑递减、无跳变；无头浏览器 DOM 检查 rows=5 / cells=30 / 时钟推进。'},
+  {g:'local', t:'数据源为构建期预置的全量中文数据', m:'顶栏显示 DDragon 16.23.1（构建期预置），数据弹窗显示 173 英雄 / 32 召唤师技能；运行期不联网。'},
+  {g:'local', t:'四态视觉与形状冗余编码齐全', m:'就绪 ✓ 绿、冷却 虚线 蓝、≤5s ! 黄脉冲、刚就绪 实线 橙；30 个 data-state 属性齐全。'},
+  {g:'local', t:'技能急速按公式折算，召唤师技能独立档', m:'英雄急速切「高(60)」后 CD ≈ 原值 62.5%；召唤师急速只影响 D/F，不影响 Q/W/E/R。'},
+  {g:'local', t:'充能分层计时正确', m:'惩戒 2 层连续标记两次显示 0/2，第三次被拒绝并写日志；等待后逐层恢复。Node 数据层实测 2/3/3/2/1。'},
+  {g:'local', t:'全套容错与局内换技能', m:'撤销 / ±5s / 手动置就绪 / 一键清空；换技能可选保留计时且写入撤销栈，Alt+Z 可回退。'},
+  {g:'local', t:'键位冲突检测与严格 schema 校验', m:'两个动作改成同一键时拒绝保存；自定义 JSON 含非法字段 / 负数 CD / 999 层充能时整份拒绝并提示原因。'},
+  {g:'local', t:'配置快照与三级日志', m:'profile.json 导出 / 导入 / 恢复默认；日志分 info/warn/error 持久化并可导出；顶栏「状态」正常 / 已降级。'},
+  {g:'real', t:'裸按 Q 正常放技能，Alt+Q 只触发标记',
+   m:'进游戏后裸按 Q/W/E/R 放技能不受影响；Alt+Q 仅给当前目标记一次 CD。验证 RegisterHotKey 只监听不拦截。',
+   steps:[
+     '以管理员权限启动 exe（若 LoL 也是管理员），游戏设为无边框窗口，进入训练模式或自定义对局。',
+     '不按 Alt，依次裸按 Q / W / E / R，确认技能正常释放，且 HUD 不产生任何计时。',
+     '按 Alt+2 选中 2 号目标，再按 Alt+Q，确认 2 号行 Q 格出现倒计时，而游戏内技能没有被释放。',
+     '连续按 Alt+Q 两次确认是重新计时而非叠加；按 Alt+Z 可撤销最后一次标记。',
+     '在键位设置里观察是否有「注册失败」标红项，并导出日志核对无 error 级热键记录。'
+   ],
+   expect:'裸按技能 100% 正常；Alt+ 组合只写 HUD、不向游戏发送任何按键；日志无 hotkey 注册失败。'},
+  {g:'real', t:'鼠标点击能穿透 HUD，模态框自动切可交互',
+   m:'对局中点击 HUD 区域应落到游戏画面；Alt+P 打开配置窗口后窗口可点击，关闭后恢复穿透。',
+   steps:[
+     '对局中把鼠标移到 HUD 半透明区域左键点击，确认点击落到游戏画面（选中单位 / 地面移动 / 施放技能）。',
+     '按 Alt+P 打开配置弹窗，确认窗口内按钮、下拉框可点击，且此时按 Alt+Q 不会写入计时（热键被屏蔽）。',
+     '关闭配置弹窗，确认再次点击 HUD 区域恢复穿透，Alt+Q 也恢复正常。',
+     '切到「浮层模式」确认窗口可拖动可点击，切回 overlay 后穿透恢复。'
+   ],
+   expect:'overlay 态点击穿透；模态打开时窗口可交互且热键屏蔽；关闭后自动回到穿透态；三态切换无卡死。'},
+  {g:'real', t:'切屏 / 休眠后计时精度，置顶复位生效',
+   m:'切出 10 秒再回来，剩余时间与真实经过时间一致；游戏抢焦点后每 2 秒自动复位到顶层。',
+   steps:[
+     '标记一个 300s 的技能（如闪现 D），记录 HUD 当前剩余值。',
+     '切出到其他窗口 10 秒再切回，对比剩余时间的减少量与真实经过时间（应约 10 秒）。',
+     '让系统休眠 / 锁屏数十秒后恢复，确认倒计时没有累加或倒退。',
+     '让游戏或其他全屏应用抢焦点，观察 2 秒内 HUD 是否自动回到顶层。'
+   ],
+   expect:'倒计时基于 readyAt 绝对时间戳，切屏 / 休眠 / 掉帧均不累加误差；置顶每 2 秒复位一次且不影响游戏操作。'},
+  {g:'real', t:'管理员权限、多显示器 DPI、exe 免安装启动',
+   m:'LoL 管理员运行时插件同样管理员启动；125%/150% 缩放下窗口位置正确；exe 双击即运行、无需安装。',
+   steps:[
+     '把 CI 产出的 lol-cd-tracker.exe 复制到任意目录双击，确认无需安装、无需额外运行库即可启动。',
+     '分别在 100% / 125% / 150% 缩放的显示器上启动，确认窗口位置、字号与拖拽定位正确，不模糊、不错位。',
+     '把窗口拖到副显示器再重启，确认 floatPos 从 appDataDir 读回后落在正确位置。',
+     '让 LoL 以管理员运行，分别用普通权限与管理员权限启动插件，对比 Alt+ 热键是否生效。',
+     '检查 %APPDATA%/lol-cd/ 下是否生成 profile.json / 数据表 / log.json。'
+   ],
+   expect:'exe 免安装可运行；DPI 自适应定位正确；仅当两端权限对齐（UIPI）时全局热键生效；配置与日志正常落盘。'}
+];
+var KEY = 'lolcd.acceptance';
+var NOTEKEY = 'lolcd.acceptance.notes';
+var saved = {};
+var notes = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+try { notes = JSON.parse(localStorage.getItem(NOTEKEY) || '{}'); } catch (e) { notes = {}; }
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function render() {
+  ['localGroup', 'realGroup'].forEach(function (id) {
+    var box = document.getElementById(id);
+    box.innerHTML = '';
+    ITEMS.forEach(function (it, i) {
+      var isReal = it.g === 'real';
+      if ((id === 'realGroup') !== isReal) return;
+      var on = !!saved[i];
+      var row = document.createElement(isReal ? 'div' : 'label');
+      row.className = 'item' + (on ? ' done' : '');
+      var html = '<input type="checkbox" data-i="' + i + '"' + (on ? ' checked' : '') + '>' +
+        '<div class="body"><span class="t">' + (i + 1) + '. ' + it.t + '</span>' +
+        '<span class="m">' + it.m + '</span>';
+      if (isReal) {
+        var lis = it.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+        html += '<div class="sop">' +
+          '<span class="lbl">操作步骤</span><ol>' + lis + '</ol>' +
+          '<span class="lbl">预期结果</span><div class="exp">' + esc(it.expect) + '</div>' +
+          '<span class="lbl">实测记录（可填写，自动保存）</span>' +
+          '<div class="rec" contenteditable="true" data-n="' + i + '"></div>' +
+          '</div>';
+      }
+      html += '</div><span class="tag ' + (isReal ? 'real' : 'local') + '">' +
+        (isReal ? '实机' : '本机') + '</span>';
+      row.innerHTML = html;
+      box.appendChild(row);
+    });
+  });
+  document.querySelectorAll('.rec').forEach(function (el) {
+    el.textContent = notes[el.dataset.n] || '';
+  });
+  update();
+}
+function update() {
+  var n = Object.keys(saved).filter(function (k) { return saved[k]; }).length;
+  document.getElementById('count').textContent = n + ' / 12';
+  document.getElementById('fill').style.width = (n / 12 * 100) + '%';
+  var m = Object.keys(notes).filter(function (k) {
+    return notes[k] && String(notes[k]).trim();
+  }).length;
+  document.getElementById('noteCount').textContent = '实机记录 ' + m + ' / 4';
+}
+document.addEventListener('change', function (e) {
+  var i = e.target.dataset && e.target.dataset.i;
+  if (i === undefined) return;
+  saved[i] = e.target.checked;
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (err) {}
+  render();
+});
+document.addEventListener('input', function (e) {
+  var n = e.target.dataset && e.target.dataset.n;
+  if (n === undefined) return;
+  notes[n] = e.target.innerText;
+  try { localStorage.setItem(NOTEKEY, JSON.stringify(notes)); } catch (err) {}
+  update();
+});
+function markLocal() {
+  ITEMS.forEach(function (it, i) { if (it.g === 'local') saved[i] = true; });
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (err) {}
+  render();
+}
+function clearAll() {
+  saved = {}; notes = {};
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (err) {}
+  try { localStorage.setItem(NOTEKEY, JSON.stringify(notes)); } catch (err) {}
+  render();
+}
+render();
+</script>
+</body>
+</html>

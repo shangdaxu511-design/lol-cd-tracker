@@ -105,6 +105,33 @@ fn exit_app() {
     std::process::exit(0);
 }
 
+/// 阶段 16：极简条展开设置时临时调整窗口尺寸（逻辑坐标 → 物理像素，含 DPI 换算）。
+/// 与 place_window 共用同一套 Win32 调用，不引入新的依赖或钩子。
+#[tauri::command]
+fn set_window_size(w: i32, h: i32, window: Window) -> Result<(), String> {
+    #[cfg(windows)]
+    { set_window_size_impl(&window, w, h) }
+    #[cfg(not(windows))]
+    { let _ = (w, h, window); Ok(()) }
+}
+
+#[cfg(windows)]
+fn set_window_size_impl(window: &Window, w: i32, h: i32) -> Result<(), String> {
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOMOVE, SWP_NOACTIVATE,
+    };
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    let scale = if dpi > 0 { dpi as f64 / 96.0 } else { 1.0 };
+    unsafe {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0,
+            (w as f64 * scale) as i32, (h as f64 * scale) as i32,
+            SWP_NOMOVE | SWP_NOACTIVATE);
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -118,7 +145,8 @@ fn main() {
             set_window_mode,
             place_window,
             set_click_through,
-            exit_app
+            exit_app,
+            set_window_size
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

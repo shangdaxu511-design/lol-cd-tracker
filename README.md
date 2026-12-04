@@ -283,3 +283,28 @@ Error failed to get cargo metadata: program not found
 **验证**：Edge CDP 派发真实按键 —— `state.hotkeys.exit='X'`、`commandFor('exit')={"action":"exit"}`、`Alt+2 → 2 号` 回归正常、`Alt+X` 触发退出命令、模态框打开时 exit 仍可执行；`node --check` 通过。Rust 侧本机无 cargo，仅做静态检查（大括号平衡 / command 注册），**编译验证由 CI 完成**。
 
 **注意**：已下载的旧 exe 不含此修复，可一直用 `关闭插件.bat` 关闭；要拿到带 <kbd>Alt+X</kbd> 的版本，需重新推送一次，push 会自动触发 CI 重构建（本次改动含 `dist/app.js` 与 `src-tauri/src/main.rs`，不在 `paths-ignore` 内）。
+
+
+---
+
+## 十四、阶段 16 · 极简单英雄模式（2026-12-04）
+
+用户实机反馈：窗口太大、热键太多，实战来不及按。按阶段化方式先分析并提问，四项决策锁定为 **默认极简可切回 / 8 键方案 / 单行紧凑条 / 局前点一次选英雄**；其中「把 Alt 换成鼠标侧键」经技术澄清后由用户改选「原 8 键方案不碰鼠标」。
+
+| 落点 | 改动 |
+| --- | --- |
+| `dist/data.js` | `DEFAULT_KEYS` 由 20 个精简为 **8 个**（`mQ~mF` / `undo` / `exit`），`KEY_LABELS` 同步，新增 M6 里程碑 |
+| `dist/app.js` | 新增 `cleanHotkeys()`（旧版 20 键存档不会把已删的键注册回来）、`applyMode()` / `setMode()` / `renderSoloHead()` / `buildSoloSetup()` / `Bridge.setWindowSize()`；`renderRows()` 在 solo 模式只渲染 `state.slots[0]`；profile 快照新增 `mode` 字段；`applyScale()` 在 solo 模式禁用整体缩放 |
+| `dist/index.html` | 新增 `#soloHead`（状态点 + 英雄名 + 选英雄 / 键位按钮）与 `#mSolo` 极简配置弹窗；原有调试台保留为「可切回的完整版」 |
+| `dist/style.css` | 新增 `body.mode-solo` 规则：隐藏顶栏 / 右侧三卡 / 图例 / 键位脚注，HUD 压成 1 行 6 格、格子 36px |
+| `src-tauri/tauri.conf.json` | 窗口 **460 × 430 → 360 × 96**（min 320 × 84） |
+| `src-tauri/src/main.rs` | 新增 `set_window_size` 命令（`SetWindowPos` + DPI 换算），供弹窗临时放大 / 收回；不新增依赖、不装钩子 |
+| `quickref.html` / `acceptance.html` | 速查卡改为 8 键与极简流程；验收清单 A 组按 1 行 6 格改写（仍 12 项） |
+
+**模式与交互**：启动默认 `solo` 且窗口为 `interactive`（局前可点）→ 点「选英雄」→ 弹窗临时放大到 360 × 320 → 保存后 `inGame=true`，窗口收回 360 × 96 并切回 `overlay` 鼠标穿透态、按钮隐藏；下一局按 `Alt+X` 退出重开即回到可点的局前态。`#btnToFull` / `#btnToSolo` 双向切换，底层 `state.slots` 始终 5 槽，旧存档与 `profile.json` 不失效。
+
+**键位决策留痕**：`RegisterHotKey` 不接受鼠标修饰键；`Alt+Q` 整个组合会被系统吞掉、不会让游戏收到裸 `Q`。若换成「侧键 + 裸 Q」，玩家在记录对方技能的同时会真的放出 Q，且需全局低级鼠标钩子越过归档阶段 4 的合规红线。故保留 Alt。
+
+**验证**（Edge CDP 真实按键）：默认 `rows=1 / cells=6`、`state.hotkeys` 8 键、`cleanHotkeys` 正确过滤旧存档、`Alt+Q → 7s`、`Alt+Z → 就绪`、`Alt+2` 不再切目标、`Alt+X` 在模态框打开时仍可退出、选英雄弹窗可开、保存后 `in-game` 且按钮隐藏、`btnToFull → rows=5`、`btnToSolo → rows=1`、`soloName=阿狸`；4 个 JS/MJS 语法通过。Rust 侧本机无 cargo，由 CI 编译验证。
+
+**注意**：`hud-preview.html` 保留为阶段 7 的单文件完整版回归基线（仍 20 键 / 5 行），不作为极简版使用；`architecture.html` 六层架构未变，仍为阶段 13 版。已下载的旧 exe 不含本次改动，需重新推送触发 CI 重构建。

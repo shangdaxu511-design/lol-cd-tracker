@@ -133,3 +133,37 @@ textarea{width:100%;min-height:120px;resize:vertical;font-family:var(--mono);fon
 .chip{display:inline-block;padding:1px 7px;border:1px solid var(--line2);border-radius:10px;font-size:10px;color:var(--dim);margin:0 4px 4px 0}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--dim);margin-top:8px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+/* ---------- 阶段 16：极简单英雄 · 单行紧凑条 ---------- */
+#soloHead{display:none;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line);
+  font-size:11px;color:var(--dim);user-select:none}
+#soloHead .dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--ready)}
+#soloHead #soloName{font-size:12px;font-weight:600;color:var(--txt);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:78px}
+#soloHead button{padding:2px 8px;font-size:11px;border-radius:5px}
+#soloHead #soloHealth{margin-left:auto;font-size:10px;color:var(--ready);white-space:nowrap}
+body.mode-solo{background:transparent}
+body.mode-solo #topbar,
+body.mode-solo #main > div:last-child,
+body.mode-solo .hud-wrap > .legend,
+body.mode-solo .hud-head,
+body.mode-solo .hud-foot{display:none}
+body.mode-solo #main{display:block;padding:0;max-width:none;margin:0}
+body.mode-solo .hud-wrap{padding:0}
+body.mode-solo #hud{border-radius:8px;box-shadow:none;background:rgba(8,14,22,.92);overflow:hidden}
+body.mode-solo #soloHead{display:flex}
+body.mode-solo .hud-body{padding:5px 7px 7px}
+body.mode-solo .row{padding:0;gap:6px;margin:0;border:none;background:transparent;border-radius:0}
+body.mode-solo .row.target{border:none;background:transparent;box-shadow:none}
+body.mode-solo .row.target .badge{background:rgba(89,169,255,.16);color:var(--accent2);border-color:var(--line2)}
+body.mode-solo .champ{width:62px;gap:4px}
+body.mode-solo .badge{width:17px;height:17px;font-size:10px}
+body.mode-solo .cname{font-size:11px}
+body.mode-solo .skills{gap:4px}
+body.mode-solo .sk{height:36px;border-radius:5px}
+body.mode-solo .sk .v{font-size:13px}
+body.mode-solo .sk .k{font-size:9px}
+body.mode-solo.in-game #soloHead{padding:4px 8px}
+body.mode-solo.in-game #soloHead button{display:none}
+body.mode-solo .mask{padding:6px}
+body.mode-solo .modal{width:auto;max-width:100%;max-height:calc(100vh - 12px);overflow:auto}

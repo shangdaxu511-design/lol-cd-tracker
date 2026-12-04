@@ -84,20 +84,21 @@ footer{margin-top:16px;padding-top:8px;border-top:1px solid #dde5ee;color:#7a889
 
   <div class="note">修复记录（2026-12-04 18:30）：交付后实测发现浏览器回退通道把键位表 key（<code>t1~t5</code> / <code>mQ~mF</code>）直接当作命令 action，导致 <code>Alt+1~5</code> 切换目标与 <code>Alt+Q/W/E/R/D/F</code> 标记技能静默失效。已修正为统一协议映射，并用 Edge CDP 真实按键复现：<code>Alt+2 → 2 号</code>、<code>Alt+3 → 3 号</code>、<code>Alt+Q</code> 标记出 10s 倒计时、点击行亦可切换目标。用户复测已确认正常。</div>
 
+  <div class="note"><b>阶段 16 更新：</b>默认改为极简单英雄（1 行 6 格 / 8 键 / 360 × 96 窗口），A 组已按新形态改写；点「切回完整 5 人版」可验证原有 5 行 30 格与全部辅助功能（±5s、置就绪、一键清空、局内换技能等）。</div>
   <footer><span>LOL CD Tracker · 12 项手动验收清单</span><span>A4 打印友好 · 双击本文件即可查看</span></footer>
 </div>
 
 <script>
 'use strict';
 var ITEMS = [
-  {g:'local', t:'打开页面即见 5 行 30 槽位与预置倒计时', m:'数值平滑递减、无跳变；无头浏览器 DOM 检查 rows=5 / cells=30 / 时钟推进。'},
+  {g:'local', t:'打开即见极简单行：1 行 6 格与预置倒计时', m:'数值平滑递减、无跳变；真实浏览器 DOM 检查 rows=1 / cells=6、state.hotkeys 为 8 键；点「切回完整 5 人版」可恢复 rows=5 / cells=30。'},
   {g:'local', t:'数据源为构建期预置的全量中文数据', m:'顶栏显示 DDragon 16.23.1（构建期预置），数据弹窗显示 173 英雄 / 32 召唤师技能；运行期不联网。'},
-  {g:'local', t:'四态视觉与形状冗余编码齐全', m:'就绪 ✓ 绿、冷却 虚线 蓝、≤5s ! 黄脉冲、刚就绪 实线 橙；30 个 data-state 属性齐全。'},
+  {g:'local', t:'四态视觉与形状冗余编码齐全', m:'就绪 ✓ 绿、冷却 虚线 蓝、≤5s ! 黄脉冲、刚就绪 实线 橙；极简模式 6 个 data-state 属性齐全。'},
   {g:'local', t:'技能急速按公式折算，召唤师技能独立档', m:'英雄急速切「高(60)」后 CD ≈ 原值 62.5%；召唤师急速只影响 D/F，不影响 Q/W/E/R。'},
   {g:'local', t:'充能分层计时正确', m:'惩戒 2 层连续标记两次显示 0/2，第三次被拒绝并写日志；等待后逐层恢复。Node 数据层实测 2/3/3/2/1。'},
-  {g:'local', t:'全套容错与局内换技能', m:'撤销 / ±5s / 手动置就绪 / 一键清空；换技能可选保留计时且写入撤销栈，Alt+Z 可回退。'},
+  {g:'local', t:'8 键精简与撤销 / 退出', m:'Alt+Q/W/E/R/D/F 标记、Alt+Z 撤销、Alt+X 退出；真实按键验证 Alt+2 已不再切换目标、Alt+X 在模态框打开时仍可退出。'},
   {g:'local', t:'键位冲突检测与严格 schema 校验', m:'两个动作改成同一键时拒绝保存；自定义 JSON 含非法字段 / 负数 CD / 999 层充能时整份拒绝并提示原因。'},
-  {g:'local', t:'配置快照与三级日志', m:'profile.json 导出 / 导入 / 恢复默认；日志分 info/warn/error 持久化并可导出；顶栏「状态」正常 / 已降级。'},
+  {g:'local', t:'配置快照与三级日志', m:'profile.json 导出 / 导入 / 恢复默认（新增 mode 字段）；日志分 info/warn/error 持久化并可导出；紧凑条头部状态点显示正常 / 已降级。'},
   {g:'real', t:'裸按 Q 正常放技能，Alt+Q 只触发标记',
    m:'进游戏后裸按 Q/W/E/R 放技能不受影响；Alt+Q 仅给当前目标记一次 CD。验证 RegisterHotKey 只监听不拦截。',
    steps:[

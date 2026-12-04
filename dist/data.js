@@ -64,16 +64,16 @@ window.CD = (function () {
   const BUILTIN_CHARGES = { 'Smite':2, 'Ahri:R':2 };
 
   /* ---------- 键位与里程碑配置 ---------- */
+  /* 阶段 16：极简单英雄模式，默认只注册 8 个 Alt 组合。
+     target / minus / plus / ready / reset / config / swap / hide 仍保留为内部 action，
+     供「切回完整 5 人版」与设置按钮调用，但不再占用任何热键。 */
   const DEFAULT_KEYS = {
-    t1:'1',t2:'2',t3:'3',t4:'4',t5:'5',
     mQ:'Q',mW:'W',mE:'E',mR:'R',mD:'D',mF:'F',
-    undo:'Z',minus:'-',plus:'=',ready:'0',reset:'F12',config:'P',swap:'S',hide:'\\',exit:'X'
+    undo:'Z',exit:'X'
   };
   const KEY_LABELS = {
-    t1:'选目标 1',t2:'选目标 2',t3:'选目标 3',t4:'选目标 4',t5:'选目标 5',
     mQ:'标记 Q',mW:'标记 W',mE:'标记 E',mR:'标记 R',mD:'标记 D',mF:'标记 F',
-    undo:'撤销',minus:'−5 秒',plus:'+5 秒',ready:'手动置就绪',reset:'一键清空',
-    config:'阵容配置',swap:'局内换技能',hide:'隐藏 HUD',exit:'退出程序'
+    undo:'撤销',exit:'退出程序'
   };
   const KEYS_ALL = ['Q','W','E','R','D','F'];
   const MS = [
@@ -82,7 +82,8 @@ window.CD = (function () {
     ['M2','Data Dragon 拉取/缓存/兜底 · 按等级估算 CD · 三档急速换算','new'],
     ['M3','窗口穿透/置顶复位 · 色盲友好 · 提示音 · 缩放与多显示器 DPI','part'],
     ['M4','充能分层 · 召唤师独立急速 · 局内换技能 · 社区包/自定义 JSON','new'],
-    ['M5','热键冲突检测与改键 · 手动检查更新 · 打包与测试清单','new']
+    ['M5','热键冲突检测与改键 · 手动检查更新 · 打包与测试清单','new'],
+    ['M6','极简单英雄 · 8 键精简 · 单行紧凑窗口 · 可切回完整版','new']
   ];
 
   /* ---------- 数据源三层优先级 ---------- */

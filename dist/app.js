@@ -35,7 +35,7 @@ const Bridge = {
   },
   async hydrate() {
     if (!Tauri.present || !Tauri.fs) return false;
-    const keys = ['slots','overrides','hotkeys','custom','dd','scale','floatPos','seeded'];
+    const keys = ['slots','overrides','hotkeys','custom','dd','scale','floatPos','seeded','mode'];
     let changed = false;
     for (const k of keys) {
       try {
@@ -85,6 +85,7 @@ const Bridge = {
     if (el) { el.textContent = '已降级'; el.style.color = 'var(--danger)'; }
     const st = $('#stHealth'); if (st) st.className = 'stat warn';
     log('[' + kind + '] ' + msg, null, 'error');
+    if (typeof renderSoloHead === 'function') renderSoloHead();
   },
   /* 阶段 15：退出程序。原生窗口无边框 / 跳过任务栏 / 鼠标穿透，
      既没有 × 也没有任务栏图标，必须由 Alt+X 显式退出。
@@ -109,6 +110,12 @@ const Bridge = {
   async placeWindow(x, y) {
     if (Tauri.present && Tauri.invoke) {
       try { await Tauri.invoke('place_window', {x: x, y: y}); } catch (e) {}
+    }
+  },
+  /* 阶段 16：极简条与设置弹窗之间临时切换窗口尺寸（浏览器通道无窗口，静默忽略） */
+  async setWindowSize(w, h) {
+    if (Tauri.present && Tauri.invoke) {
+      try { await Tauri.invoke('set_window_size', {w: w, h: h}); } catch (e) {}
     }
   },
   /* 阶段 10：导出双通道。原生写 appDataDir，浏览器回退 Blob 下载。 */
@@ -158,7 +165,15 @@ const DEMO_SLOTS = [
   freshSlot('Thresh','Ignite','Flash')
 ];
 
+/* 阶段 16：只保留 DEFAULT_KEYS 中仍存在的动作，避免旧版 20 键存档把已删除的键重新注册 */
+function cleanHotkeys(saved) {
+  const out = {};
+  Object.keys(DEFAULT_KEYS).forEach(k => { out[k] = saved && saved[k] ? String(saved[k]) : DEFAULT_KEYS[k]; });
+  return out;
+}
 const state = {
+  mode: LS.get('mode', 'solo'),      /* solo 极简单英雄 / full 完整 5 人版 */
+  inGame: false,                    /* 局前配置保存后进入对局穿透态 */
   slots: LS.get('slots', null) || JSON.parse(JSON.stringify(DEMO_SLOTS)),
   target: 0,
   undo: [],
@@ -172,7 +187,7 @@ const state = {
   sound: true,
   chargeDefault: 1,
   overrides: LS.get('overrides', {}),
-  hotkeys: Object.assign({}, DEFAULT_KEYS, LS.get('hotkeys', {})),
+  hotkeys: cleanHotkeys(LS.get('hotkeys', {})),
   custom: LS.get('custom', null),
   dd: LS.get('dd', null),
   ddPreset: window.DD_PRESET || null,   /* 阶段 8：构建期预置的全量中文数据 */
@@ -279,7 +294,8 @@ function mark(si, key) {
 function renderRows() {
   const body = $('#hudBody'); body.innerHTML = '';
   const tbl = champTable(), st = sumTable();
-  state.slots.forEach((s, si) => {
+  const rows = state.mode === 'solo' ? [state.slots[0]] : state.slots;
+  rows.forEach((s, si) => {
     const row = document.createElement('div');
     row.className = 'row' + (si === state.target ? ' target' : ''); row.dataset.si = si;
     /* 浏览器回退通道没有原生鼠标穿透，点击行即可切换目标；原生 overlay 态点击到不了，互不干扰 */
@@ -389,14 +405,63 @@ function renderMS() {
 function openModal(id) {
   $('#mask').classList.remove('hide'); $$('.modal').forEach(m => m.classList.add('hide')); $(id).classList.remove('hide');
   state.modalOpen = true; Bridge.setWindowMode('interactive');   /* 阶段 9 三态机 */
+  if (state.mode === 'solo') Bridge.setWindowSize(360, 320);      /* 阶段 16：弹窗需要临时高度 */
 }
 function closeModal() {
   $('#mask').classList.add('hide'); $$('.modal').forEach(m => m.classList.add('hide'));
   state.modalOpen = false;
-  Bridge.setWindowMode(state.floatMode ? 'floating' : 'overlay');
+  Bridge.setWindowMode(state.mode === 'solo' ? (state.inGame ? 'overlay' : 'interactive') : 'interactive');
+  if (state.mode === 'solo') Bridge.setWindowSize(360, 96);
 }
 $('#mask').addEventListener('click', e => { if (e.target.id === 'mask' || e.target.hasAttribute('data-close')) closeModal(); });
 $$('[data-close]').forEach(b => b.addEventListener('click', closeModal));
+
+/* ---------- 阶段 16：极简模式（单英雄 / 8 键 / 单行紧凑条） ---------- */
+function renderSoloHead() {
+  const s = state.slots[0], tbl = champTable();
+  const name = s && s.champ ? (tbl[s.champ] ? (tbl[s.champ].short || tbl[s.champ].name) : s.champ) : '未配置';
+  if ($('#soloName')) $('#soloName').textContent = name;
+  const dot = $('#soloDot'), hs = $('#soloHealth');
+  if (dot) dot.style.background = state.degraded ? 'var(--danger)' : 'var(--ready)';
+  if (hs) { hs.textContent = state.degraded ? '已降级' : '正常'; hs.style.color = state.degraded ? 'var(--danger)' : 'var(--ready)'; }
+}
+function applyMode() {
+  const solo = state.mode === 'solo';
+  document.body.classList.toggle('mode-solo', solo);
+  document.body.classList.toggle('in-game', solo && state.inGame);
+  Bridge.setWindowSize(solo ? 360 : 460, solo ? 96 : 430);
+  Bridge.setWindowMode(solo ? (state.inGame ? 'overlay' : 'interactive') : 'interactive');
+  renderRows(); applyScale(); renderSoloHead();
+}
+function setMode(m) {
+  state.mode = m; state.inGame = false;
+  LS.set('mode', m); Bridge.persist('mode', m);
+  applyMode();
+}
+function buildSoloSetup() {
+  const champs = champOptions(), sums = sumOptions(), s = state.slots[0];
+  const opt = (list, cur, tbl) => list.map(v => {
+    const n = tbl && tbl[v] && tbl[v].name ? tbl[v].name + ' · ' : '';
+    return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + n + v + '</option>';
+  }).join('');
+  $('#soloChamp').innerHTML = opt(champs, s.champ, champTable());
+  $('#soloD').innerHTML = opt(sums, s.d, sumTable());
+  $('#soloF').innerHTML = opt(sums, s.f, sumTable());
+  $('#soloHaste').value = String(state.hasteChamp);
+}
+$('#btnPick').onclick = () => { buildSoloSetup(); openModal('#mSolo'); };
+$('#btnSoloKeys').onclick = () => { buildKeys(); openModal('#mKeys'); };
+$('#btnSoloSave').onclick = () => {
+  const s = state.slots[0];
+  s.champ = $('#soloChamp').value; s.d = $('#soloD').value; s.f = $('#soloF').value;
+  state.hasteChamp = Number($('#soloHaste').value);
+  LS.set('slots', state.slots); LS.set('hasteChamp', state.hasteChamp);
+  state.inGame = true;
+  closeModal(); applyMode();
+  log('局前配置完成 → ' + s.champ + '，已进入对局穿透态', 'hl');
+};
+$('#btnToFull').onclick = () => { closeModal(); setMode('full'); log('已切回完整 5 人版（调试台）', 'hl'); };
+$('#btnToSolo').onclick = () => { setMode('solo'); log('已切回极简单英雄模式', 'hl'); };
 
 /* 阵容配置 */
 function buildSetup() {
@@ -456,7 +521,7 @@ function buildKeys() {
   $('#keysErr').textContent = bad.length ? '以下热键被系统占用，请改键：' + bad.map(k => KEY_LABELS[k] || k).join('、') : '';
 }
 $('#btnKeys').onclick = () => { buildKeys(); openModal('#mKeys'); };
-$('#btnResetKeys').onclick = () => { state.hotkeys = Object.assign({}, DEFAULT_KEYS); LS.set('hotkeys', state.hotkeys); Bridge.registerHotkeys(state.hotkeys); buildKeys(); log('键位恢复默认'); };
+$('#btnResetKeys').onclick = () => { state.hotkeys = cleanHotkeys({}); LS.set('hotkeys', state.hotkeys); Bridge.registerHotkeys(state.hotkeys); buildKeys(); log('键位恢复默认'); };
 $('#btnSaveKeys').onclick = () => {
   const next = {}, seen = {}, dup = [];
   $$('#keysGrid input').forEach(inp => {
@@ -599,7 +664,7 @@ $('#btnClearCustom').onclick = () => {
 function profileData() {
   return {
     schemaVersion: 1,
-    hotkeys: state.hotkeys, overrides: state.overrides, scale: state.scale,
+    mode: state.mode, hotkeys: state.hotkeys, overrides: state.overrides, scale: state.scale,
     floatPos: state.floatPos, slots: state.slots,
     hasteChamp: state.hasteChamp, hasteSum: state.hasteSum,
     autoLevel: state.autoLevel, manualRank: state.manualRank,
@@ -615,19 +680,20 @@ $('#fileProfile').onchange = e => {
     try {
       const p = JSON.parse(r.result);
       if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('不是合法 JSON 对象');
-      const allowed = ['schemaVersion','hotkeys','overrides','scale','floatPos','slots','hasteChamp','hasteSum','autoLevel','manualRank','sound','chargeDefault'];
+      const allowed = ['schemaVersion','mode','hotkeys','overrides','scale','floatPos','slots','hasteChamp','hasteSum','autoLevel','manualRank','sound','chargeDefault'];
       const bad = Object.keys(p).filter(k => !allowed.includes(k));
       if (bad.length) throw new Error('未知字段：' + bad.join('、'));
       Object.assign(state, {
-        hotkeys: Object.assign({}, DEFAULT_KEYS, p.hotkeys || {}),
+        mode: p.mode === 'full' ? 'full' : 'solo',
+        hotkeys: cleanHotkeys(p.hotkeys || {}),
         overrides: p.overrides || {}, scale: Number(p.scale) || 100,
         floatPos: p.floatPos || {x:40,y:120}, slots: p.slots || state.slots,
         hasteChamp: Number(p.hasteChamp) || 0, hasteSum: Number(p.hasteSum) || 0,
         autoLevel: p.autoLevel !== false, manualRank: Number(p.manualRank) || 1,
         sound: p.sound !== false, chargeDefault: Number(p.chargeDefault) || 1
       });
-      ['hotkeys','overrides','scale','floatPos','slots'].forEach(k => LS.set(k, state[k]));
-      renderRows(); applyScale(); Bridge.registerHotkeys(state.hotkeys);
+      ['mode','hotkeys','overrides','scale','floatPos','slots'].forEach(k => LS.set(k, state[k]));
+      renderRows(); applyMode(); Bridge.registerHotkeys(state.hotkeys);
       $('#profileErr').textContent = '配置已导入：' + f.name;
       log('导入配置快照 ' + f.name, 'hl');
     } catch (err) {
@@ -639,7 +705,7 @@ $('#fileProfile').onchange = e => {
 };
 $('#btnProfileReset').onclick = () => {
   ['hotkeys','overrides','scale','floatPos','slots','log'].forEach(k => LS.del(k));
-  state.hotkeys = Object.assign({}, DEFAULT_KEYS);
+  state.hotkeys = cleanHotkeys({});
   state.overrides = {}; state.scale = 100; state.floatPos = {x:40,y:120};
   state.slots = JSON.parse(JSON.stringify(DEMO_SLOTS));
   state.hasteChamp = 0; state.hasteSum = 0; state.autoLevel = true;
@@ -685,7 +751,10 @@ $('#sound').onchange = e => { state.sound = e.target.value === '1'; log('提示�
 $('#chargeDefault').onchange = e => { state.chargeDefault = Number(e.target.value); log('默认充能层 → ' + state.chargeDefault); };
 
 /* ---------- 缩放 / 浮层（原生窗口的定位由 Rust 侧承担，此处为浏览器预览模拟） ---------- */
-function applyScale() { $('#hud').style.transform = 'scale(' + (state.scale / 100) + ')'; $('#hudScale').textContent = '缩放 ' + state.scale + '%'; }
+function applyScale() {
+  $('#hud').style.transform = state.mode === 'solo' ? 'none' : 'scale(' + (state.scale / 100) + ')';
+  if ($('#hudScale')) $('#hudScale').textContent = '缩放 ' + state.scale + '%';
+}
 $('#scale').oninput = e => { state.scale = Number(e.target.value); LS.set('scale', state.scale); applyScale(); };
 $('#scale').value = state.scale; applyScale();
 $('#btnFloat').onclick = () => {
@@ -767,12 +836,12 @@ function seedDemo() {
 if (!LS.get('seeded', false)) { seedDemo(); LS.set('slots', state.slots); LS.set('seeded', true); }
 
 /* ---------- 启动 ---------- */
-renderMS(); renderRows(); ddInfo(); renderLog();
+renderMS(); renderRows(); ddInfo(); renderLog(); applyMode();
 if (!state.ddPreset) Bridge.report('data', '未检测到构建期数据文件，已回退内置精简表演示表');
-log('工程版已启动 · 通道 ' + (Bridge.isNative() ? 'Tauri 原生' : '浏览器回退') + ' · 数据源 ' + sourceLabel(), 'hl');
-log('提示：Alt+1~5 选目标，Alt+Q/W/E/R/D/F 标记技能');
+log('工程版已启动 · ' + (state.mode === 'solo' ? '极简单英雄模式' : '完整 5 人版') + ' · 通道 ' + (Bridge.isNative() ? 'Tauri 原生' : '浏览器回退'), 'hl');
+log('提示：Alt+Q/W/E/R/D/F 标记技能 · Alt+Z 撤销 · Alt+X 退出');
 Bridge.registerHotkeys(state.hotkeys);
-Bridge.setWindowMode('overlay');          /* 阶段 9：启动即进入对局穿透态 */
+renderSoloHead();
 Bridge.onCommand(CD.command);
 setInterval(() => updateHUD(Date.now()), 100);
 
@@ -781,12 +850,13 @@ Bridge.hydrate().then(changed => {
   if (!changed) return;
   state.slots       = LS.get('slots', state.slots);
   state.overrides   = LS.get('overrides', state.overrides);
-  state.hotkeys     = Object.assign({}, DEFAULT_KEYS, LS.get('hotkeys', {}));
+  state.hotkeys     = cleanHotkeys(LS.get('hotkeys', {}));
   state.custom      = LS.get('custom', null);
   state.dd          = LS.get('dd', null);
   state.scale       = LS.get('scale', 100);
   state.floatPos    = LS.get('floatPos', {x:40,y:120});
-  renderRows(); ddInfo(); applyScale();
+  state.mode        = LS.get('mode', state.mode);
+  renderRows(); ddInfo(); applyMode();
   Bridge.registerHotkeys(state.hotkeys);
   log('已从 appDataDir 恢复持久化数据', 'hl');
 });

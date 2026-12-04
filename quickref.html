@@ -47,38 +47,33 @@ footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
   <div class="noprint"><button onclick="window.print()">打印 / 存为 PDF（A4）</button></div>
 
   <h1>LOL CD Tracker · 键位速查卡</h1>
-  <div class="sub">敌方技能冷却记录 · 外部秒表 / 电子纸笔 · 依据《设计全过程归档》· Data Dragon 16.23.1 构建期预置 · 2026-12-04</div>
+  <div class="sub">阶段 16 极简版 · 只记 1 个敌方英雄 · 8 个热键 · 单行紧凑窗口（360 × 96）· 可切回完整 5 人版 · 依据《设计全过程归档》· 2026-12-04</div>
 
-  <h2>一、默认热键（Alt 组合，可在「键位设置」里改）</h2>
+  <h2>一、默认热键（只有 8 个，全部是 Alt 组合）</h2>
   <div class="grid">
     <table>
       <tr><th>动作</th><th>按键</th></tr>
-      <tr><td>选目标 1 ~ 5 号英雄</td><td><kbd>Alt+1</kbd> … <kbd>Alt+5</kbd></td></tr>
-      <tr><td>标记 Q / W / E / R</td><td><kbd>Alt+Q</kbd> <kbd>Alt+W</kbd> <kbd>Alt+E</kbd> <kbd>Alt+R</kbd></td></tr>
+      <tr><td>标记 Q / W / E</td><td><kbd>Alt+Q</kbd> <kbd>Alt+W</kbd> <kbd>Alt+E</kbd></td></tr>
+      <tr><td>标记 R（大招）</td><td><kbd>Alt+R</kbd></td></tr>
       <tr><td>标记召唤师技能 D / F</td><td><kbd>Alt+D</kbd> <kbd>Alt+F</kbd></td></tr>
-      <tr><td>撤销上一次标记</td><td><kbd>Alt+Z</kbd></td></tr>
-      <tr><td>当前技能 ±5 秒</td><td><kbd>Alt+-</kbd> / <kbd>Alt+=</kbd></td></tr>
     </table>
     <table>
       <tr><th>动作</th><th>按键</th></tr>
-      <tr><td>手动置就绪</td><td><kbd>Alt+0</kbd></td></tr>
-      <tr><td>一键清空全部计时</td><td><kbd>Alt+F12</kbd></td></tr>
-      <tr><td>开局阵容配置</td><td><kbd>Alt+P</kbd></td></tr>
-      <tr><td>局内换技能</td><td><kbd>Alt+S</kbd></td></tr>
-      <tr><td>隐藏 / 显示 HUD</td><td><kbd>Alt+\</kbd></td></tr>
+      <tr><td>撤销上一次标记</td><td><kbd>Alt+Z</kbd></td></tr>
       <tr><td><b>退出程序（关闭插件）</b></td><td><kbd>Alt+X</kbd></td></tr>
+      <tr><td colspan="2" style="color:#5b6b80">共 8 个；其余动作用鼠标在设置里点</td></tr>
     </table>
   </div>
-  <div class="note">热键只监听、不拦截：玩家裸按 <b>Q / W / E / R</b> 放技能完全不受影响。原生通道用 Win32 <code>RegisterHotKey</code> 只注册这几个 <code>Alt+</code> 组合，<b>不安装全局键盘钩子</b>；改键后会自动重新注册，被系统占用的组合会在键位表里标红。</div>
-  <div class="note"><b>原生窗口没有关闭按钮</b>（无边框 + 跳过任务栏 + 鼠标穿透）：按 <kbd>Alt+X</kbd> 退出；万一热键失效，双击工程目录里的 <code>关闭插件.bat</code> 强制结束，或在任务管理器里结束 <code>lol-cd-tracker.exe</code>。<kbd>Alt+\</kbd> 只是隐藏 HUD，程序仍在后台运行。</div>
+  <div class="note"><b>为什么还是 Alt？</b> 系统会把 <code>Alt+Q</code> 整个组合吞掉、不传给游戏；若改成裸 <code>Q</code> 或「鼠标侧键 + 裸 Q」，你在记录对方技能的同时<b>自己也会把 Q 放出去</b>。热键只监听、不拦截，也<b>不安装全局键盘钩子</b>；被系统占用的组合会在键位表里标红。单英雄后不再需要「先选目标再标记」，<b>一步完成</b>。</div>
+  <div class="note"><b>原生窗口没有关闭按钮</b>（无边框 + 跳过任务栏 + 鼠标穿透）：按 <kbd>Alt+X</kbd> 退出；万一热键失效，双击工程目录里的 <code>关闭插件.bat</code> 强制结束，或在任务管理器里结束 <code>lol-cd-tracker.exe</code>。</div>
 
   <h2>二、一局怎么用</h2>
   <ul>
-    <li><b>开局前（BP / 加载界面，约 1~2 分钟）</b>：按 <kbd>Alt+P</kbd> 打开阵容配置，逐个选入敌方 5 名英雄及其 D / F 召唤师技能；保存后进游戏纯键盘、零鼠标操作。</li>
-    <li><b>对局中</b>：<kbd>Alt+1~5</kbd> 常驻选中目标 → 看到对方交技能就按对应 <kbd>Alt+技能</kbd> 标记一次。目标常驻，可连续标记同一英雄多个技能。</li>
-    <li><b>标错 / 估算不准</b>：<kbd>Alt+Z</kbd> 撤销、<kbd>Alt+-</kbd> / <kbd>Alt+=</kbd> 微调 ±5 秒、<kbd>Alt+0</kbd> 直接置就绪；也可在配置里对单个技能填入准确秒数（优先级最高）。</li>
-    <li><b>换技能 / 清空</b>：<kbd>Alt+S</kbd> 处理启封的秘籍（可选保留计时，替换可撤销）；<kbd>Alt+F12</kbd> 一键清空全部计时器。</li>
-    <li><b>下一局</b>：重新配置阵容，或按 <kbd>Alt+F12</kbd> 清空计时继续用。</li>
+    <li><b>开局前（BP / 加载界面）</b>：程序刚启动是可以点的，点 HUD 上的 <b>「选英雄」</b>，选 1 个敌方英雄 + D / F 两个召唤师技能 + 急速档，再点 <b>「保存并进入对局」</b>。之后窗口自动进入鼠标穿透态，屏幕上只剩 1 行 6 格的紧凑条。</li>
+    <li><b>对局中</b>：看到对方交技能，直接按对应的 <kbd>Alt+Q/W/E/R/D/F</kbd> —— <b>一步完成</b>，不再需要先选目标。同一个英雄可连续标记多个技能。</li>
+    <li><b>标错</b>：按 <kbd>Alt+Z</kbd> 撤销；或对同一个键再按一次重新计时。</li>
+    <li><b>下一局要换英雄</b>：按 <kbd>Alt+X</kbd> 退出，重新打开程序会回到可点的局前状态，再选一次即可。</li>
+    <li><b>想用回 5 人版</b>：在「选英雄」弹窗里点 <b>「切回完整 5 人版」</b>，恢复 5 行 30 格与调试台；完整版顶栏点 <b>「切回极简模式」</b> 可再回来。底层数据始终是 5 槽，旧存档不会丢。</li>
   </ul>
 
   <h2>三、四态怎么看（颜色 + 形状双编码，色盲友好）</h2>
@@ -96,7 +91,7 @@ footer { margin-top:16px; padding-top:8px; border-top:1px solid #dde5ee;
       <li>LoL 必须设为 <b>无边框窗口</b>；全屏独占模式下第三方窗口无法叠加到游戏画面。</li>
       <li>若 LoL 以管理员运行，插件同样要以管理员启动，否则 UIPI 会让热键失效。</li>
       <li>数据来自 Riot 官方公开静态 CDN（Data Dragon），<b>不是游戏客户端文件</b>；构建期已预置，运行期不联网，对局中零请求。需要更新版本时在电脑端跑 <code>pnpm fetch-dd</code> 并重新打包。</li>
-      <li>技能急速与等级是<b>估算</b>（插件不读游戏数据），用三档预设 + 对局时间估算 + 单技能覆盖 + ±5 秒纠正偏差。</li>
+      <li>技能急速与等级是<b>估算</b>（插件不读游戏数据），用三档预设 + 对局时间估算；需要 ±5 秒微调或单技能精确秒数覆盖时，切回完整 5 人版配置。</li>
     </ul>
   </div>
 

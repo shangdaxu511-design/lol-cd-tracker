@@ -56,3 +56,12 @@
 exe 由 CI 产出并下载后，用户实机发现原生窗口「只能打开、没有关闭按钮」。根因：`decorations:false` + `skipTaskbar:true` + 鼠标穿透的组合下，`DEFAULT_KEYS` / `CD.command` 完全没有退出动作（此前只在浏览器回归，关标签页即可，未暴露）。已补 `Alt+X`：前端 `Bridge.exit()` → Rust `exit_app`（`std::process::exit(0)`）、`CD.command` 新增不受 `modalOpen` 屏蔽的 `exit` 分支、`quickref.html` 补说明，并新增 `关闭插件.bat`（taskkill 兜底）。Edge CDP 真实按键验证：`exit` 键位与映射正确、`Alt+2` 回归正常、`Alt+X` 生效、模态框打开时仍可退出。Rust 侧本机无 cargo，编译由 CI 验证。
 
 **旧 exe 不含此热键**，用 `关闭插件.bat` 关闭；重新推送一次即可触发 CI 产出带 `Alt+X` 的新版。
+
+
+## 阶段 16 · 极简单英雄模式
+
+用户实机反馈「窗口太大、快捷键太多，实战无法及时使用」。四项决策（默认极简可切回 / 8 键方案不碰鼠标侧键 / 单行紧凑条 / 局前点一次选英雄）已全部落地：`DEFAULT_KEYS` 20 → 8，`tauri.conf.json` 窗口 460 × 430 → 360 × 96，`renderRows()` 在 solo 模式只渲染 `slots[0]`，新增 `cleanHotkeys()` 保证旧存档不复活被删键，新增 `set_window_size` Rust 命令支持弹窗临时放大，新增 `#soloHead` / `#mSolo` 与 `body.mode-solo` 样式，完整调试台保留为可切回视图。
+
+`quickref.html`、`acceptance.html`、README / DELIVERY / PROGRESS 已同步；两份在线归档追加阶段 16 记录。Edge CDP 真实按键验证：`rows=1/cells=6`、8 键、`Alt+Q → 7s`、`Alt+Z → 就绪`、`Alt+2` 失效、`Alt+X` 可退出、双向模式切换 `rows=5/1`。Rust 侧由 CI 编译验证。
+
+**用户侧剩余动作**：重新推送一次 → CI 重构建 → 重新下载 exe → 用 `acceptance.html` 完成 B 组 4 项实机验收。阶段化推进到此收尾，不再新开阶段。

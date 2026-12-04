@@ -6,7 +6,7 @@
 <title>LOL CD Tracker · Tauri 工程版</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="mode-solo">
 
 <div id="topbar">
   <h1>LOL CD Tracker <small>M2 / M4 / M5 增量原型 · 依据《设计全过程归档》</small></h1>
@@ -25,15 +25,23 @@
     <button id="btnStart">开始对局</button>
     <button id="btnFloat" class="ghost">浮层模式</button>
     <button id="btnHelp" class="ghost">说明</button>
+    <button id="btnToSolo" class="ghost">切回极简模式</button>
   </div>
 </div>
 
 <div id="main">
   <div class="hud-wrap">
     <div id="hud">
+      <div id="soloHead">
+        <span class="dot" id="soloDot"></span>
+        <span id="soloName">阿狸</span>
+        <button id="btnPick">选英雄</button>
+        <button id="btnSoloKeys" class="ghost">键位</button>
+        <span id="soloHealth">正常</span>
+      </div>
       <div class="hud-head" id="hudHead">
         <span class="dot"></span><span class="t">ENEMY COOLDOWNS</span>
-        <span class="hint" id="hudHint">Alt+1~5 选目标 · Alt+Q/W/E/R/D/F 标记</span>
+        <span class="hint" id="hudHint">Alt+Q/W/E/R/D/F 标记 · Alt+Z 撤销 · Alt+X 退出</span>
       </div>
       <div class="hud-body" id="hudBody"></div>
       <div class="hud-foot">
@@ -93,6 +101,24 @@
 
 <!-- ============ MODALS ============ -->
 <div class="mask hide" id="mask">
+  <!-- 阶段 16：极简单英雄 · 局前点一次配置 -->
+  <div class="modal hide" id="mSolo">
+    <div class="mh"><h3>局前设置 · 只记录这一个英雄</h3><button class="x ghost" data-close>关闭</button></div>
+    <div class="mb">
+      <p class="mini" style="margin-top:0">BP / 加载界面点一次「选英雄」完成录入，保存后自动进入对局穿透态；进游戏只需 6 个标记键。底层仍保留 5 槽数据，可随时切回完整版。</p>
+      <div class="field"><label>敌方英雄</label><select id="soloChamp"></select></div>
+      <div class="field"><label>D 技能</label><select id="soloD"></select></div>
+      <div class="field"><label>F 技能</label><select id="soloF"></select></div>
+      <div class="field"><label>英雄急速</label>
+        <select id="soloHaste"><option value="0">无（0）</option><option value="30">中（30）</option><option value="60">高（60）</option></select></div>
+      <p class="mini">CD 仍按「基础 CD ÷ (1 + 急速/100)」并按对局时间估算等级；单技能精确秒数覆盖请用完整版配置。</p>
+    </div>
+    <div class="mf">
+      <button id="btnToFull" class="ghost">切回完整 5 人版</button>
+      <button id="btnSoloSave" class="primary">保存并进入对局</button>
+    </div>
+  </div>
+
   <!-- 阵容配置 -->
   <div class="modal hide" id="mSetup">
     <div class="mh"><h3>开局阵容配置</h3><button class="x ghost" data-close>关闭</button></div>

@@ -878,18 +878,25 @@ function commandFor(a) {
   return {action: a};   /* undo / minus / plus / ready / reset / config / swap / hide / exit 与协议同名 */
 }
 
-/* ---------- 演示态预置计时器 ---------- */
-function seedDemo() {
-  const now = Date.now();
-  const seed = [['Ahri','Q',18],['Ahri','R',95],['Yasuo','E',4],['Jinx','F',140],['Thresh','Q',11]];
-  seed.forEach(([champ, key, rem]) => {
-    const i = state.slots.findIndex(s => s.champ === champ);
-    if (i >= 0) state.slots[i].timers[key] = {kind:'single', readyAt:now + rem * 1000, total:rem};
-  });
-  const li = state.slots.findIndex(s => s.champ === 'LeeSin');
-  if (li >= 0) state.slots[li].timers.D = {kind:'charge',max:2,available:1,queue:[now + 32 * 1000],recharge:90,total:90};
+/* ---------- 启动态：干净开局（阶段 21） ----------
+   移除阶段 7 遗留的「演示态预置计时器」自动注入。此前 seedDemo() 会在首次启动时
+   给阿狸预置 Q=18s / R=95s 的假倒计时并写进持久化存档；阶段 16 缩成极简单英雄后，
+   唯一目标正好是阿狸，于是用户一开软件就看到「不按也有倒计时」，按 Alt+Z 撤销还会
+   把 95s（随时间递减成 66s 等任意值）复活，与阿狸 R 的 2 层充能「1/2」交替出现，
+   被误判为热键失效或计时故障。66 不属于任何真实 CD（阿狸 R 为 140/120/100）。
+   极简模式是单局工具：每次启动都应是一张干净的表，不继承上局计时器。
+   完整 5 人版仍可用「载入演示阵容」按钮手动查看演示数据。 */
+function cleanSoloStart() {
+  if (state.mode !== 'solo') return;
+  const s = state.slots[0];
+  if (!s || !s.timers || !Object.keys(s.timers).length) return;
+  s.timers = {};
+  state.undo = []; state.last = null;
+  LS.set('slots', state.slots);
+  log('新一局已清空上局残留计时器', 'hl');
 }
-if (!LS.get('seeded', false)) { seedDemo(); LS.set('slots', state.slots); LS.set('seeded', true); }
+cleanSoloStart();
+if (!LS.get('seeded', false)) LS.set('seeded', true);   /* 兼容旧版 exe 的注入标记 */
 
 /* ---------- 启动 ---------- */
 renderMS(); renderRows(); ddInfo(); renderLog(); applyMode();
@@ -926,8 +933,10 @@ Bridge.hydrate().then(changed => {
     state.scale       = LS.get('scale', 100);
     state.floatPos    = LS.get('floatPos', {x:40,y:120});
     state.mode        = LS.get('mode', state.mode);
-    renderRows(); ddInfo(); applyMode();
     log('已从 appDataDir 恢复持久化数据', 'hl');
   }
+  /* 阶段 21：原生通道会用 appDataDir 的存档覆盖 state.slots，恢复后仍需干净开局 */
+  cleanSoloStart();
+  renderRows(); ddInfo(); applyMode();
   installHotkeys();
 });

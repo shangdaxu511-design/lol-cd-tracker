@@ -357,3 +357,7 @@ Error failed to get cargo metadata: program not found
 **验证**（Edge CDP 真实按键，18 项全 PASS）：默认 8 键互不重复 / 1 行 6 格；脏存档 `{mQ:'Z', undo:'Z', t1:'1'…}` 被裁成 8 键且 8 个值互不重复、撤销自动改 `A`、修复日志正确；模拟占用后顶栏 `已降级(2)` 且 `title` 含「标记 Q、撤销」；`clearHotkey()` 后恢复「正常」；恢复默认键位后 `Alt+Q → 7s` + 闪一下 + 420ms 消失 + 日志「标记 目标1 Q → 7.0s」、`Alt+R → 1/2`、`Alt+Z`、完整版 ↔ 极简版 `5 行 / 1 行`。4 个 JS/MJS 语法通过。**未改 Rust**，CI 编译风险不变。
 
 **注意**：本次修复尚未进入任何已下载的 exe，需再推送一次触发 CI 重构建。
+
+### 阶段 20 · 实机热键占用定位（进行中）
+
+用户运行新 exe 后顶栏显示**红色「已降级」**，键位页红框为「标记 Q」+「撤销」。本机进程排查发现 `NVIDIA Overlay`（NVIDIA App）在运行；其 `NVIDIA Overlay/ShareSettings.json` 实锤 `OpenIGO: [18,90]`（Alt+Z）、`PMOCOverlay: [18,82]`（Alt+R）、`ChatUIToggle: [18,71]`（Alt+G）等组合，说明**游戏内覆盖层抢走了撤销与标记 R 附近的全局热键**。用户选择先关掉占用程序、暂不推送阶段 19。处理顺序：关掉 NVIDIA App「游戏内覆盖」（或结束 NVIDIA Overlay 进程）→ `Alt+X` 退出插件并重新双击 exe（热键只在启动时注册一次）→ 顶栏应恢复绿色「正常」→ 按 `Alt+Q` 看 7s + 闪一下、`Alt+R` 看 `1/2`。若「标记 Q」仍红，再逐个排查其他常驻覆盖层（Snipaste / Steam / Lenovo 工具等）或改用改键法。此结论已补入 `quickref.html` 第六节。

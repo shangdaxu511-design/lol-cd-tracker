@@ -369,3 +369,17 @@ Error failed to get cargo metadata: program not found
 **修复**（仅 `dist/app.js`，未改 Rust）：移除 `seedDemo()` 自动注入，新增 `cleanSoloStart()` —— 极简模式每次启动清空 `slots[0].timers`、撤销栈与 `state.last`，`LS.set('slots')` 双写持久化，并写「新一局已清空上局残留计时器」日志；`Bridge.hydrate()` 恢复 appDataDir 存档后再次调用，防止原生通道把旧假数据覆盖回来；保留 `seeded` 兼容标记，完整 5 人版仍可用「载入演示阵容」按钮手动查看演示数据。
 
 **验证**：Edge CDP 真实按键 **16 项全 PASS**，覆盖全新存档与「模拟旧 exe 脏存档」两种场景：开局 6 格全「就绪」、脏存档写清理日志、`Alt+R → 1/2`（含日志）、`Alt+Z` 不再复活 9xs 演示倒计时、`Alt+Q → 7s` + 闪一下、连按两次 `Alt+R → 140s / 0/2`。4 个 JS/MJS 语法通过。`quickref.html` 第六节扩为 5 条。**本次修复尚未进入任何已下载的 exe**，需再推送一次触发 CI 重构建；零下载自救：切回完整 5 人版点「一键清空」再切回极简。
+
+### 阶段 22 · 极简条自由拖动（2026-12-21）
+
+用户实测顶栏已绿、Q/R 均正常后，提出「窗口能被自由拖动」。定位：拖动能力其实一直存在 —— Rust 侧 `place_window(x,y)`（`GetDpiForWindow` 逻辑→物理换算）与前端 `floatPos` 持久化、阶段 9 的「浮层模式」拖拽都在，但阶段 16 缩成极简条时 CSS 把拖拽把手 `#hudHead` 与「浮层模式」按钮 `#btnFloat` 连同 `#topbar` 一起隐藏，极简条上没有任何可按住的把手。用户 4 项决策：**局前随时拖 / 局内固定**、**单独加一个小抓手**、**拖完位置记住**、**只改前端 + 一次推送拿全套**。
+
+**落地**（仅 `dist/app.js` / `dist/index.html` / `dist/style.css`，**未改 Rust**）：
+- `#soloHead` 最左加 `<span id="dragHandle">⠿</span>`，CSS 在极简模式显示、`body.mode-solo.in-game` 下 `pointer-events:none` 且变灰；
+- 新增 `restoreWindowPos()`：从 `LS.get('floatPos')` 读回记忆位置并 `Bridge.placeWindow()` 恢复；从没拖过时返回，保持 `tauri.conf.json` 的初始 `(24,180)`，无跳变；启动与 `Bridge.hydrate()` 恢复后各调用一次；
+- 新增 `soloDrag()`：`pointerdown` 只在 `state.mode==='solo' && !state.inGame` 时启用（**局内固定**），`pointermove` 用 `movementX/Y`（CSS 像素增量，与窗口移动无关、不漂移），宿主不提供时用 `screenX/Y` 差按 `devicePixelRatio` 回推兜底；累加逻辑坐标后 `LS.set('floatPos')` 持久化 + `Bridge.placeWindow()`，浏览器回退通道额外模拟 `#hud` 位移；`pointerup/pointercancel` 结束并写「窗口位置已保存」日志；
+- 事件挂在 `window` 而非 `setPointerCapture`：拖动时窗口跟随鼠标、相对位置基本不变，无需指针捕获，也避开部分 WebView2 宿主下 capture 吞掉后续事件的问题。合规红线不变（无钩子、无注入、只用已有窗口定位命令）。
+
+**验证**：Edge CDP 真实鼠标拖动 **16 项全 PASS**：抓手可见 / 1 行 / 初次不写位置；拖到 `(120,165)` 后 `floatPos` 与 `localStorage` 同步、浏览器通道模拟位移、`dragging` 态清除、日志正确；局内态 `pointer-events:none` 且拖动不改变位置；完整 5 人版隐藏抓手且 5 行；reload 后位置从存档恢复、仍是干净开局、抓手可见；`Alt+Q → 7s`、`Alt+R → 1/2` 回归未破坏。4 个 JS/MJS 语法通过，`RESULT ALL_OK`。`quickref.html` 副标题与第二节补上拖动说明。
+
+**用户侧**：`dist/` 构建时嵌入 exe，因此**必须再推送一次触发 CI 重构建并下载**；这次推送会把阶段 19（冲突自动修复 / 顶栏自动变绿）、阶段 21（干净开局）、阶段 22（拖动）一次性带全。

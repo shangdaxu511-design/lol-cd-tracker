@@ -186,3 +186,13 @@ LOL-CD-Tracker/
 ## 阶段 21 · 演示数据污染与干净开局（2026-12-21）
 
 用户实机报「R 不按显示 1/2 可用、按了显示 66s 倒计时」。CDP 全流程复现坐实 **66s 不是真实 CD**：阶段 7 的 `seedDemo()` 会给默认英雄阿狸预置 Q=18s / R=95s 假计时器并写进存档，极简化后唯一目标正是阿狸，95s 递减成 66s，撤销又能让它复活，与 2 层充能的 `1/2` 交替出现。修复（仅 `dist/app.js`，未改 Rust）：移除自动注入，新增 `cleanSoloStart()` —— 极简模式每次启动清空 `slots[0].timers` / 撤销栈 / `state.last`，`LS.set('slots')` 双写持久化并写「新一局已清空上局残留计时器」日志，hydrate 恢复后再次调用；完整版保留「载入演示阵容」按钮。Edge CDP **16 项全 PASS**（全新存档 + 模拟旧 exe 脏存档）。`quickref.html` 第六节扩为 5 条并给出零下载自救（切回完整 5 人版 → 一键清空 → 切回极简）。**本次修复尚未进入任何已下载的 exe**。
+
+---
+
+## 阶段 22 · 极简条自由拖动（2026-12-21）
+
+用户确认顶栏绿色「正常」、Q/R 正常后要求窗口可自由拖动。定位：Rust `place_window(x,y)`（含 DPI 换算）与前端 `floatPos` 持久化、阶段 9 浮层拖拽能力均已存在，但阶段 16 极简化时把 `#hudHead` 把手与 `#btnFloat` 按钮随 `#topbar` 隐藏，导致极简条无拖动入口。用户决策：局前随时拖 / 局内固定、单独小抓手、位置记住、只改前端并一次推送拿全套。
+
+落地（仅 `dist/app.js`、`dist/index.html`、`dist/style.css`，**未改 Rust**）：`#soloHead` 最左加 `⠿` 抓手，in-game 态变灰且 `pointer-events:none`；`restoreWindowPos()` 从 `floatPos` 恢复记忆位置（没拖过则保持 `tauri.conf.json` 初始位置），启动与 hydrate 后各调用一次；`soloDrag()` 以 `movementX/Y`（screen 差按 `devicePixelRatio` 兜底）累加逻辑坐标，`LS.set('floatPos')` 持久化并 `Bridge.placeWindow()`，事件挂 `window` 不用指针捕获，避免部分宿主吞事件。合规红线不变（无钩子、无注入，仅复用已有窗口定位命令）。Edge CDP 真实鼠标拖动 **16 项全 PASS**：拖到 `(120,165)`、位置持久化、局内锁定、完整版隐藏抓手、reload 恢复、Q/R 回归；`RESULT ALL_OK`。`quickref.html` 副标题与第二节补拖动说明。
+
+**用户侧**：`dist/` 构建时嵌入 exe，需再推送一次触发 CI 重构建并下载；本次推送可把阶段 19（冲突自动修复 / 顶栏自动变绿）、阶段 21（干净开局）、阶段 22（拖动）一次带全。

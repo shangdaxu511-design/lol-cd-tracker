@@ -843,6 +843,59 @@ $('#btnFloat').onclick = () => {
   head.addEventListener('pointerup', () => { on = false; });
 })();
 
+/* ---------- 阶段 22：极简条自由拖动（局前可拖 / 局内固定 / 位置持久化） ----------
+   复用阶段 9 已有的 place_window 命令（GetDpiForWindow 逻辑→物理换算），
+   不新增 Rust 命令、不安装任何钩子、不改变三态机。用指针增量累加逻辑坐标：
+   movementX/Y 优先（CSS 像素增量，与窗口移动无关，不会漂移），
+   宿主不提供时用 screen 坐标差按 devicePixelRatio 回推兜底。 */
+function restoreWindowPos() {
+  const p = LS.get('floatPos', null);
+  if (!p || !isFinite(p.x) || !isFinite(p.y)) return;   /* 从没拖过 → 保持 tauri.conf.json 的初始位置 */
+  state.floatPos = {x: Number(p.x), y: Number(p.y)};
+  Bridge.placeWindow(state.floatPos.x, state.floatPos.y);
+}
+(function soloDrag() {
+  const handle = $('#dragHandle'), hud = $('#hud');
+  if (!handle) return;
+  let dragging = false, ox = 0, oy = 0, sx = 0, sy = 0;
+  const onMove = e => {
+    if (!dragging) return;
+    let dx = e.movementX || 0, dy = e.movementY || 0;
+    if (!dx && !dy) {
+      const scale = window.devicePixelRatio || 1;
+      dx = (e.screenX - sx) / scale; dy = (e.screenY - sy) / scale;
+    }
+    sx = e.screenX; sy = e.screenY;
+    ox = clamp(ox + dx, -2000, 6000); oy = clamp(oy + dy, -2000, 4000);
+    state.floatPos = {x: ox, y: oy};
+    LS.set('floatPos', state.floatPos);
+    Bridge.placeWindow(ox, oy);
+    /* 浏览器回退通道没有原生窗口，模拟移动以便预览与回归验证 */
+    if (!Bridge.isNative()) {
+      hud.style.position = 'fixed'; hud.style.left = ox + 'px'; hud.style.top = oy + 'px';
+    }
+  };
+  const end = () => {
+    if (!dragging) return;
+    dragging = false; document.body.classList.remove('dragging');
+    log('窗口位置已保存 → ' + Math.round(state.floatPos.x) + ', ' + Math.round(state.floatPos.y));
+  };
+  handle.addEventListener('pointerdown', e => {
+    if (state.mode !== 'solo' || state.inGame) return;   /* 局内固定：穿透态不接受拖动 */
+    dragging = true;
+    ox = state.floatPos.x; oy = state.floatPos.y;
+    sx = e.screenX; sy = e.screenY;
+    document.body.classList.add('dragging');
+    e.preventDefault();
+  });
+  /* 挂在 window 上而非 setPointerCapture：拖动时窗口跟随鼠标，
+     鼠标相对窗口的位置基本不变，无需指针捕获；也避开某些 WebView2 宿主下
+     capture 导致后续事件被吞的问题。 */
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+})();
+
 /* ---------- 顶栏 ---------- */
 $('#btnStart').onclick = () => { state.startAt = Date.now(); state.running = true; log('对局计时重置'); };
 function normKey(e) {
@@ -899,7 +952,7 @@ cleanSoloStart();
 if (!LS.get('seeded', false)) LS.set('seeded', true);   /* 兼容旧版 exe 的注入标记 */
 
 /* ---------- 启动 ---------- */
-renderMS(); renderRows(); ddInfo(); renderLog(); applyMode();
+renderMS(); renderRows(); ddInfo(); renderLog(); applyMode(); restoreWindowPos();
 if (!state.ddPreset) Bridge.report('data', '未检测到构建期数据文件，已回退内置精简表演示表');
 log('工程版已启动 · ' + (state.mode === 'solo' ? '极简单英雄模式' : '完整 5 人版') + ' · 通道 ' + (Bridge.isNative() ? 'Tauri 原生' : '浏览器回退'), 'hl');
 log('提示：Alt+Q/W/E/R/D/F 标记技能 · Alt+Z 撤销 · Alt+X 退出');
@@ -938,5 +991,6 @@ Bridge.hydrate().then(changed => {
   /* 阶段 21：原生通道会用 appDataDir 的存档覆盖 state.slots，恢复后仍需干净开局 */
   cleanSoloStart();
   renderRows(); ddInfo(); applyMode();
+  restoreWindowPos();   /* 阶段 22：原生通道恢复存档后按记忆的位置摆放窗口 */
   installHotkeys();
 });

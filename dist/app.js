@@ -71,17 +71,33 @@ const Bridge = {
       try {
         const failed = await Tauri.invoke('register_hotkeys', {keys: keys});
         if (failed && failed.length) {
+          state.hotkeyFailed = failed;                 /* 阶段 19：顶栏与键位页立即可见 */
           Bridge.report('hotkey', '以下热键被系统/游戏占用，请到「键位」改键：' +
-            failed.map(k => (window.KEY_LABELS && KEY_LABELS[k]) || k).join('、'));
+            failed.map(k => (window.KEY_LABELS && KEY_LABELS[k]) || k).join('、') +
+            '（按 Alt+X 退出重开后，点极简条上的「键位」即可改）');
           return failed;
         }
+        Bridge.clearHotkey();                        /* 阶段 19：改键成功后复位「已降级」 */
       } catch (e) { Bridge.report('hotkey', '热键注册调用失败'); }
     }
     return [];
   },
+  /* 阶段 19：热键恢复正常后清掉降级态。此前 report() 把 degraded 置 true 后永不复位，
+     导致用户即使改键成功，顶栏也一直显示红色「已降级」。 */
+  clearHotkey() {
+    state.hotkeyFailed = [];
+    if (!state.hotkeyWarn) return;
+    state.hotkeyWarn = false;
+    state.degraded = false;
+    const el = $('#health'); if (el) { el.textContent = '正常'; el.style.color = 'var(--ready)'; }
+    const st = $('#stHealth'); if (st) st.className = 'stat';
+    log('热键注册恢复正常', null, 'info');
+    if (typeof renderSoloHead === 'function') renderSoloHead();
+  },
   /* 阶段 11：统一异常上报 + 顶栏告警（不弹窗、不打断对局） */
   report(kind, msg) {
     state.degraded = true;
+    if (kind === 'hotkey') state.hotkeyWarn = true;   /* 阶段 19：供 clearHotkey 判断可否复位 */
     const el = $('#health');
     if (el) { el.textContent = '已降级'; el.style.color = 'var(--danger)'; }
     const st = $('#stHealth'); if (st) st.className = 'stat warn';
@@ -166,10 +182,26 @@ const DEMO_SLOTS = [
   freshSlot('Thresh','Ignite','Flash')
 ];
 
-/* 阶段 16：只保留 DEFAULT_KEYS 中仍存在的动作，避免旧版 20 键存档把已删除的键重新注册 */
+/* 阶段 16：只保留 DEFAULT_KEYS 中仍存在的动作，避免旧版 20 键存档把已删除的键重新注册
+   阶段 19：额外检测「值撞车」——两个动作被改成同一个字母时，RegisterHotKey 会静默覆盖，
+   表现为「标记 Q 没反应」「标记 Q 和撤销冲突」。此处把冲突动作自动回退到默认键或备用字母，
+   并把修复记录挂到 window.__hotkeyRepairs，启动后由 installHotkeys 写进操作日志。 */
 function cleanHotkeys(saved) {
-  const out = {};
-  Object.keys(DEFAULT_KEYS).forEach(k => { out[k] = saved && saved[k] ? String(saved[k]) : DEFAULT_KEYS[k]; });
+  const out = {}, used = {}, repairs = [];
+  const POOL = 'ASDFGHJKLCTYUIOPBNM123456789';
+  Object.keys(DEFAULT_KEYS).forEach(k => {
+    let v = saved && saved[k] ? String(saved[k]).trim().toUpperCase() : DEFAULT_KEYS[k];
+    if (!v) v = DEFAULT_KEYS[k];
+    if (used[v]) {
+      let pick = used[DEFAULT_KEYS[k]] ? '' : DEFAULT_KEYS[k];
+      if (!pick) { for (const c of POOL) { if (!used[c]) { pick = c; break; } } }
+      repairs.push((window.KEY_LABELS && KEY_LABELS[k]) || k);
+      if (pick) v = pick;
+    }
+    used[v] = 1;
+    out[k] = v;
+  });
+  window.__hotkeyRepairs = repairs;
   return out;
 }
 const state = {
@@ -202,6 +234,7 @@ const state = {
   flashUntil: {},                /* 阶段 17：每次标记给格子一次可见的「按键已生效」反馈 */
   logEntries: LS.get('log', []),
   degraded: false,
+  hotkeyWarn: false,               /* 阶段 19：标记降级是否由热键引起，便于成功后复位 */
   hotkeyFailed: []
 };
 CD.bind(state);   /* 数据层与状态绑定 */
@@ -439,9 +472,14 @@ function renderSoloHead() {
   const s = state.slots[0], tbl = champTable();
   const name = s && s.champ ? (tbl[s.champ] ? (tbl[s.champ].short || tbl[s.champ].name) : s.champ) : '未配置';
   if ($('#soloName')) $('#soloName').textContent = name;
-  const dot = $('#soloDot'), hs = $('#soloHealth');
+  const dot = $('#soloDot'), hs = $('#soloHealth'), bad = state.hotkeyFailed || [];
   if (dot) dot.style.background = state.degraded ? 'var(--danger)' : 'var(--ready)';
-  if (hs) { hs.textContent = state.degraded ? '已降级' : '正常'; hs.style.color = state.degraded ? 'var(--danger)' : 'var(--ready)'; }
+  if (hs) {
+    const names = bad.map(k => (typeof KEY_LABELS !== 'undefined' && KEY_LABELS[k]) || k).join('、');
+    hs.textContent = state.degraded ? (bad.length ? '已降级(' + bad.length + ')' : '已降级') : '正常';
+    hs.style.color = state.degraded ? 'var(--danger)' : 'var(--ready)';
+    hs.title = bad.length ? '被占用的动作：' + names + '｜按 Alt+X 退出重开后点「键位」改键' : '';
+  }
 }
 function applyMode() {
   const solo = state.mode === 'solo';
@@ -867,8 +905,13 @@ setInterval(() => updateHUD(Date.now()), 100);
    偶发出现个别组合收不到 WM_HOTKEY；同时把失败列表写回 state.hotkeyFailed，
    让「键位」页面能标红并提示被系统占用的动作。 */
 function installHotkeys() {
+  const repairs = window.__hotkeyRepairs || [];
+  if (repairs.length) {
+    log('存档键位冲突已自动修复：' + repairs.join('、') + ' 改用未占用的键（原来两个动作撞同一个字母）', null, 'warn');
+  }
   Bridge.registerHotkeys(state.hotkeys).then(failed => {
     state.hotkeyFailed = failed || [];
+    if (typeof renderSoloHead === 'function') renderSoloHead();
   });
 }
 

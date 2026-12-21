@@ -854,10 +854,25 @@ function restoreWindowPos() {
   state.floatPos = {x: Number(p.x), y: Number(p.y)};
   Bridge.placeWindow(state.floatPos.x, state.floatPos.y);
 }
+/* 阶段 23：改用系统级拖动。阶段 22 用「前端 pointermove 累加 + 每次异步
+   invoke place_window」，窗口移动滞后于鼠标，且无指针捕获，鼠标很快跑出
+   360×96 的小窗口导致 pointermove 事件流中断 —— 原生 exe 里表现为「拖不动」。
+   浏览器回退通道是模拟移动，所以阶段 22 的回归没能暴露这一点。
+   Tauri 1.6 已启用 window-all 且 allowlist window.all=true，可直接调用内置的
+   appWindow.startDragging()：一次调用由 Windows 接管整个拖动过程，松手后用
+   outerPosition() 读回物理坐标、按 scaleFactor 换算为逻辑坐标写进存档。 */
 (function soloDrag() {
   const handle = $('#dragHandle'), hud = $('#hud');
   if (!handle) return;
   let dragging = false, ox = 0, oy = 0, sx = 0, sy = 0;
+
+  function savePos(x, y) {
+    state.floatPos = {x: Math.round(x), y: Math.round(y)};
+    LS.set('floatPos', state.floatPos);
+    Bridge.persist('floatPos', state.floatPos);   /* 阶段 23：双写 appDataDir，重开可恢复 */
+    log('窗口位置已保存 → ' + state.floatPos.x + ', ' + state.floatPos.y, null, 'info');
+  }
+
   const onMove = e => {
     if (!dragging) return;
     let dx = e.movementX || 0, dy = e.movementY || 0;
@@ -878,19 +893,38 @@ function restoreWindowPos() {
   const end = () => {
     if (!dragging) return;
     dragging = false; document.body.classList.remove('dragging');
-    log('窗口位置已保存 → ' + Math.round(state.floatPos.x) + ', ' + Math.round(state.floatPos.y));
+    savePos(state.floatPos.x, state.floatPos.y);
   };
+
   handle.addEventListener('pointerdown', e => {
     if (state.mode !== 'solo' || state.inGame) return;   /* 局内固定：穿透态不接受拖动 */
+    e.preventDefault();
+    /* 原生通道：系统级拖动，避开异步 invoke 堆积与鼠标移出小窗口后的事件丢失 */
+    const aw = window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.appWindow;
+    if (aw && typeof aw.startDragging === 'function') {
+      document.body.classList.add('dragging');
+      Promise.resolve(aw.startDragging()).then(async () => {
+        document.body.classList.remove('dragging');
+        try {
+          const p = await aw.outerPosition();
+          const scale = (aw.scaleFactor ? await aw.scaleFactor() : (window.devicePixelRatio || 1)) || 1;
+          savePos(p.x / scale, p.y / scale);       /* 物理像素 → 逻辑坐标，与 place_window 的换算对称 */
+        } catch (err) {
+          log('系统拖动完成，但位置读取失败：' + String(err), null, 'warn');
+        }
+      }).catch(err => {
+        document.body.classList.remove('dragging');
+        log('系统拖动未能启动：' + String(err), null, 'warn');
+      });
+      return;
+    }
+    /* 浏览器回退通道：指针增量累加 + 模拟移动（预览与回归用） */
     dragging = true;
     ox = state.floatPos.x; oy = state.floatPos.y;
     sx = e.screenX; sy = e.screenY;
     document.body.classList.add('dragging');
-    e.preventDefault();
   });
-  /* 挂在 window 上而非 setPointerCapture：拖动时窗口跟随鼠标，
-     鼠标相对窗口的位置基本不变，无需指针捕获；也避开某些 WebView2 宿主下
-     capture 导致后续事件被吞的问题。 */
+  /* 挂在 window 上而非 setPointerCapture：某些 WebView2 宿主下 capture 会吞掉后续事件 */
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
@@ -955,6 +989,7 @@ if (!LS.get('seeded', false)) LS.set('seeded', true);   /* 兼容旧版 exe 的�
 renderMS(); renderRows(); ddInfo(); renderLog(); applyMode(); restoreWindowPos();
 if (!state.ddPreset) Bridge.report('data', '未检测到构建期数据文件，已回退内置精简表演示表');
 log('工程版已启动 · ' + (state.mode === 'solo' ? '极简单英雄模式' : '完整 5 人版') + ' · 通道 ' + (Bridge.isNative() ? 'Tauri 原生' : '浏览器回退'), 'hl');
+log('拖动通道：' + ((window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.appWindow && typeof window.__TAURI__.window.appWindow.startDragging === 'function') ? '系统级 startDragging（按住 ⠿ 拖）' : '浏览器回退 / 不可用'), null, 'info');
 log('提示：Alt+Q/W/E/R/D/F 标记技能 · Alt+Z 撤销 · Alt+X 退出');
 renderSoloHead();
 Bridge.onCommand(CD.command);

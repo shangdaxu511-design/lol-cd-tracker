@@ -383,3 +383,20 @@ Error failed to get cargo metadata: program not found
 **验证**：Edge CDP 真实鼠标拖动 **16 项全 PASS**：抓手可见 / 1 行 / 初次不写位置；拖到 `(120,165)` 后 `floatPos` 与 `localStorage` 同步、浏览器通道模拟位移、`dragging` 态清除、日志正确；局内态 `pointer-events:none` 且拖动不改变位置；完整 5 人版隐藏抓手且 5 行；reload 后位置从存档恢复、仍是干净开局、抓手可见；`Alt+Q → 7s`、`Alt+R → 1/2` 回归未破坏。4 个 JS/MJS 语法通过，`RESULT ALL_OK`。`quickref.html` 副标题与第二节补上拖动说明。
 
 **用户侧**：`dist/` 构建时嵌入 exe，因此**必须再推送一次触发 CI 重构建并下载**；这次推送会把阶段 19（冲突自动修复 / 顶栏自动变绿）、阶段 21（干净开局）、阶段 22（拖动）一次性带全。
+
+### 阶段 23 · 拖动改为系统级（2026-12-21）
+
+用户实机反馈「拖不动」。核对云端：远程 `main` 已到 `8af2ef1`、第 3 次构建 `#3` 成功、产物 1,609,145 字节，确认运行的是含阶段 22 的新 exe，故是实现缺陷而非版本问题。
+
+**根因**：阶段 22 的 `soloDrag()` 用「前端 `pointermove` 累加 → 每次异步 `invoke place_window`」移动窗口。`place_window` 是异步 IPC，窗口移动滞后于鼠标；且没有指针捕获，鼠标很快跑出 360×96 的小窗口，`pointermove` 事件流随即中断，表现为按住抓手拖一下就停住。阶段 22 的 Edge 回归走的是浏览器回退通道（`hud.style.left` 模拟移动），**从未覆盖原生 `place_window` 链路**，因此 16 项 PASS 没能暴露该问题。
+
+**修复**（仅 `dist/app.js` + `dist/style.css`，**未改 Rust**）：
+- `pointerdown` 时优先取 `window.__TAURI__.window.appWindow`（Tauri 1.6 已启用 `window-all`，allowlist `"window": {"all": true}` 覆盖 `startDragging`），调用内置 `appWindow.startDragging()`：**一次调用由 Windows 接管整段拖动**，避开异步 IPC 堆积与鼠标移出窗口后的事件丢失；
+- 松手后 `await` 该 Promise 完成，用 `outerPosition()` 读回**物理像素**位置、按 `scaleFactor()` 换算为逻辑坐标，再写 `LS.set('floatPos')` + `Bridge.persist('floatPos')` 双写 appDataDir，并写「窗口位置已保存」日志；与 `place_window` 的 `x * dpi/96` 换算对称，重启恢复不会漂移；
+- `__TAURI__.window` 不可用时保留原 `pointermove` 回退逻辑，浏览器预览与回归仍可用；`startDragging` 失败写 warn 日志，不静默；
+- 抓手由 14×20 / 13px 放大为 18×22 / 15px，加淡色底框与 hover 高亮，避免「不知道按哪里」；
+- 启动加一条「拖动通道：系统级 startDragging / 浏览器回退」日志，便于后续排障。
+
+**验证**：Edge CDP 真实鼠标 **20 项全 PASS** —— 回退通道仍能拖到 `(120,165)` 并持久化；注入 mock `__TAURI__.window` 后验证原生分支只调一次 `startDragging`、`outerPosition(240,330) / scaleFactor(2)` 正确换算为 `(120,165)`、不触发模拟移动、写保存日志、清除 `dragging` 类、局内 `pointer-events:none` 且不再触发拖动；`Alt+Q → 7s`、`Alt+R → 1/2` 回归未破坏。4 个 JS/MJS 语法通过，`RESULT ALL_OK`。合规红线不变：无钩子、无注入、无全局热键变更，仅调用 Tauri 内置窗口 API。
+
+**用户侧**：`dist/` 构建时嵌入 exe，需再推送一次触发 CI 重构建并下载；这次会把阶段 19/21/22/23 一次带全。若完全拖不动，先确认运行的是新 exe，再看是否已点「保存并进入对局」（局内按设计锁定）。

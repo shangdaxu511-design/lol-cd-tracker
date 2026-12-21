@@ -109,3 +109,13 @@ exe 由 CI 产出并下载后，用户实机发现原生窗口「只能打开、
 落地（仅 `dist/` 三文件，**未改 Rust**）：`#soloHead` 加 `#dragHandle`（⠿），in-game 态 `pointer-events:none` 变灰；`restoreWindowPos()` 从 `floatPos` 恢复位置（没拖过则保持初始 `(24,180)`），启动与 hydrate 后各调一次；`soloDrag()` 用 `movementX/Y` 增量（screen 坐标差按 `devicePixelRatio` 兜底）累加逻辑坐标，`LS.set` 持久化 + `Bridge.placeWindow()`，事件挂 `window` 不用 `setPointerCapture`。合规红线不变。Edge CDP 真实鼠标拖动 **16 项全 PASS**（含局内锁定、完整版隐藏、reload 恢复、Q/R 回归），`RESULT ALL_OK`。
 
 **用户侧剩余动作**：`dist/` 嵌入 exe，需再推送一次触发 CI 重构建并下载；这次可把阶段 19 / 21 / 22 一次带全。
+
+---
+
+## 阶段 23 · 拖动改为系统级（2026-12-21）
+
+用户实机报「拖不动」。云端核对：远程 `main` 已到 `8af2ef1`、构建 `#3` 成功、产物 1,609,145 字节 → 手上确为含阶段 22 的新 exe，是实现缺陷。
+
+根因：阶段 22 靠「前端 `pointermove` 累加 + 每次异步 `invoke place_window`」移动窗口，IPC 滞后使窗口跟不上鼠标，且无指针捕获，鼠标很快跑出 360×96 小窗口导致事件流中断；浏览器回退通道是模拟移动，故阶段 22 的 CDP 回归从未覆盖原生链路。修复（仅 `dist/app.js` / `dist/style.css`，未改 Rust）：`pointerdown` 优先调用 Tauri 内置 `appWindow.startDragging()` 由 Windows 接管整段拖动（`window-all` + allowlist `window.all=true` 已开），松手后 `outerPosition()` 读物理坐标、按 `scaleFactor()` 换算逻辑坐标，双写 localStorage 与 appDataDir 的 `floatPos`；`__TAURI__.window` 不可用时保留 `pointermove` 回退，失败写 warn 日志；抓手放大并加淡色底框/hover 高亮；启动写「拖动通道」诊断日志。Edge CDP 真实鼠标 **20 项全 PASS**（回退通道、mock 原生分支换算、局内锁定、Q/R 回归），`RESULT ALL_OK`。
+
+**用户侧剩余动作**：`dist/` 嵌入 exe，需再推送一次触发 CI 重构建并下载，这次把阶段 19 / 21 / 22 / 23 一次带全。

@@ -149,10 +149,12 @@ textarea{width:100%;min-height:120px;resize:vertical;font-family:var(--mono);fon
 #soloHead button{padding:2px 8px;font-size:11px;border-radius:5px}
 #soloHead #soloHealth{margin-left:auto;font-size:10px;color:var(--ready);white-space:nowrap}
 /* 阶段 22：局前拖动小抓手；局内（in-game）锁定，避免穿透态误触 */
-#dragHandle{display:none;flex:none;width:14px;height:20px;align-items:center;justify-content:center;
-  font-size:13px;line-height:1;color:var(--dim);cursor:grab;letter-spacing:-1px}
+#dragHandle{display:none;flex:none;width:18px;height:22px;align-items:center;justify-content:center;
+  font-size:15px;line-height:1;color:var(--dim);cursor:grab;letter-spacing:-1px;
+  border-radius:4px;background:rgba(255,255,255,.08);margin-right:3px;user-select:none;touch-action:none}
 body.mode-solo #dragHandle{display:inline-flex}
-body.mode-solo.in-game #dragHandle{opacity:.3;cursor:default;pointer-events:none}
+body.mode-solo #dragHandle:hover{background:rgba(120,200,255,.20);color:#d6ecff}
+body.mode-solo.in-game #dragHandle{opacity:.3;cursor:default;pointer-events:none;background:rgba(255,255,255,.08)}
 body.dragging #dragHandle{cursor:grabbing}
 body.mode-solo{background:transparent}
 body.mode-solo #topbar,

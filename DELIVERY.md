@@ -196,3 +196,15 @@ LOL-CD-Tracker/
 落地（仅 `dist/app.js`、`dist/index.html`、`dist/style.css`，**未改 Rust**）：`#soloHead` 最左加 `⠿` 抓手，in-game 态变灰且 `pointer-events:none`；`restoreWindowPos()` 从 `floatPos` 恢复记忆位置（没拖过则保持 `tauri.conf.json` 初始位置），启动与 hydrate 后各调用一次；`soloDrag()` 以 `movementX/Y`（screen 差按 `devicePixelRatio` 兜底）累加逻辑坐标，`LS.set('floatPos')` 持久化并 `Bridge.placeWindow()`，事件挂 `window` 不用指针捕获，避免部分宿主吞事件。合规红线不变（无钩子、无注入，仅复用已有窗口定位命令）。Edge CDP 真实鼠标拖动 **16 项全 PASS**：拖到 `(120,165)`、位置持久化、局内锁定、完整版隐藏抓手、reload 恢复、Q/R 回归；`RESULT ALL_OK`。`quickref.html` 副标题与第二节补拖动说明。
 
 **用户侧**：`dist/` 构建时嵌入 exe，需再推送一次触发 CI 重构建并下载；本次推送可把阶段 19（冲突自动修复 / 顶栏自动变绿）、阶段 21（干净开局）、阶段 22（拖动）一次带全。
+
+---
+
+## 阶段 23 · 拖动改为系统级（2026-12-21）
+
+用户实机报「拖不动」。云端核对：远程 `main` 已到 `8af2ef1`、构建 `#3` 成功、产物 1,609,145 字节 → 确为含阶段 22 的新 exe，是实现缺陷而非版本问题。
+
+根因：阶段 22 的 `soloDrag()` 用「前端 `pointermove` 累加 → 每次异步 `invoke place_window`」移动窗口，IPC 滞后使窗口跟不上鼠标，且无指针捕获，鼠标很快跑出 360×96 小窗口令 `pointermove` 事件流中断；浏览器回退通道是模拟移动，阶段 22 的 CDP 回归从未覆盖原生链路，故未暴露。
+
+落地（仅 `dist/app.js`、`dist/style.css`，**未改 Rust**）：`pointerdown` 优先取 `window.__TAURI__.window.appWindow` 调内置 `startDragging()`，由 Windows 接管整段拖动（Tauri 1.6 `window-all` + allowlist `window.all=true` 已开）；松手后 `outerPosition()` 读物理坐标、按 `scaleFactor()` 换算逻辑坐标，`LS.set` + `Bridge.persist` 双写 `floatPos`，与 `place_window` 的 DPI 换算对称；`__TAURI__.window` 不可用时保留 `pointermove` 回退，失败写 warn 日志；抓手由 14×20/13px 放大为 18×22/15px 并加淡色底框与 hover 高亮；启动写「拖动通道」诊断日志。合规红线不变（无钩子、无注入，仅 Tauri 内置窗口 API）。Edge CDP 真实鼠标 **20 项全 PASS**（回退通道、mock 原生分支换算 `(240,330)/2 → (120,165)`、局内锁定、`Alt+Q → 7s` / `Alt+R → 1/2`），`RESULT ALL_OK`。`quickref.html` 第二节补系统级拖动与「拖不动」判别。
+
+**用户侧**：`dist/` 构建时嵌入 exe，需再推送一次触发 CI 重构建并下载；本次推送可把阶段 19 / 21 / 22 / 23 一次带全。

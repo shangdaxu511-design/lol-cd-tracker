@@ -89,8 +89,10 @@ GitHub 出于安全，**不允许用你登录时的密码来传代码**，要专
 
 1. 回到 GitHub 仓库页面，点上面的 **Actions** 标签
 2. 会看到一条叫 **Build Windows EXE** 的任务在转圈 → 等它变绿，首次约 **8~15 分钟**
-3. 点进这条任务，拉到页面最下面 **Artifacts**，下载 **`lol-cd-tracker-exe`**
+3. 回到工程文件夹，**双击 `打开下载页.bat`**。它会自动找到「最新一次」构建，用你自己的浏览器直接打开 **`lol-cd-tracker-exe`** 的下载链接（不用再翻页找 Artifacts）
 4. 下载到的是一个 zip，解压出来就是单个 **`lol-cd-tracker.exe`**，双击即可用
+
+> ⚠️ 下载这一步**必须先在浏览器里登录 GitHub**。没登录时点产物会被 GitHub 拒绝（匿名访问返回 401 / 404），看起来就像「点不动 / 下载不了」。用平时那个浏览器登录 <https://github.com> 后再双击一次 `打开下载页.bat` 即可。WorkBuddy 里的预览面板没有登录状态，**不能**用来下载。
 
 > 如果 Actions 里空空的没有任务：去 Actions 页点左边 **Build Windows EXE** → 右边 **Run workflow** 手动启动一次即可。
 
@@ -107,6 +109,8 @@ GitHub 出于安全，**不允许用你登录时的密码来传代码**，要专
 | 提示 `Git was not found` | 说明这台电脑没装 Git。去 <https://git-scm.com/download/win> 下载安装，一路点下一步用默认选项，装完重新双击脚本 |
 | 令牌弄丢了 | 回到第 3 步重新生成一把新的，旧的不管它 |
 | Actions 任务变红失败 | 把页面上的红色报错文字发给我，我来看 |
+| 点 `lol-cd-tracker-exe` 没反应 / 显示 404 | 浏览器没登录 GitHub。先登录 <https://github.com>，再双击 `打开下载页.bat`；不要用 WorkBuddy 预览面板下载 |
+| 下载的还是旧 exe、没有新改动 | 说明代码没推上去，云端没有新构建。双击 `一键推送.bat`，看到 `[OK] Push succeeded!` 后等构建变绿再下载 |
 
 ---
 

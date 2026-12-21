@@ -329,3 +329,11 @@ Error failed to get cargo metadata: program not found
 **注意**：已下载的旧 exe 不含本次改动；需重新推送一次触发 CI 重构建并重新下载。
 
 **验收清单**：`acceptance.html` 由 12 项扩为 13 项（B 组 4 → 5 项），进度计数与记录框计数同步改为 13 / 5。为**不破坏用户已保存的勾选与实测记录索引**，新项严格追加在 `ITEMS` 数组末尾，原 12 项编号不变。Edge `--dump-dom` 验证：13 个条目、5 个 SOP、计数 `0 / 13` 与 `实机记录 0 / 5` 均正确，内联脚本 `node --check` 通过。
+
+---
+
+## 十六、阶段 18 · 下载助手与产物定位（2026-12-21）
+
+用户反馈「下载不了 `lol-cd-tracker-exe`」。实测结论：远程 `main` 仍是 `dece078`（本地 `cc6878f`），云端仅有 1 次构建，故**没有含阶段 15/16/17 改动的新 exe**；旧 `打开下载页.bat` 写死 run `47336837917`，会把人带回首次构建页；且 GitHub 要求登录才能下载 artifact（匿名 API **401**、网页直链 404 且 `logged_in=no`）。旧产物未过期（1.52 MB，2027-03-04 到期），仓库 public、workflow active，均正常。
+
+新增 `open-download.ps1`：匿名查询最新 run 与 artifact，成功时打开直链直接下载，运行中 / 失败 / 无产物 / 已过期时打开状态页并提示下一步；`打开下载页.bat` 改为调用它，`PUSH-GUIDE.md` 同步。不改变 `dist/` 与 Rust，CI 行为不变。**取新 exe 的顺序**：双击 `一键推送.bat` → 等构建变绿 → 在已登录 GitHub 的浏览器里双击 `打开下载页.bat`。

@@ -78,6 +78,7 @@ LOL-CD-Tracker/
 ├─ quickref.html            7.5 KB   键位速查卡（A4）
 ├─ architecture.html       13.7 KB   可视化架构图
 ├─ acceptance.html          8.3 KB   13 项验收清单
+├─ open-download.ps1                 定位最新构建并打开产物下载直链（阶段 18）
 ├─ dist/
 │  ├─ index.html           12.8 KB
 │  ├─ style.css            10.1 KB

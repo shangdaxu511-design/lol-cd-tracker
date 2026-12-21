@@ -73,3 +73,11 @@ exe 由 CI 产出并下载后，用户实机发现原生窗口「只能打开、
 落地：`app.js` 加 `state.flashUntil` + `.flash` 420ms 闪烁、充能主数字显示 `1/2`、零 CD 技能写 warn、热键只在 hydrate 后注册一次、失败列表写回 `state.hotkeyFailed`；`style.css` 加 `markflash`；`quickref.html` 加第六节排查指南（含零下载改键法与「切回完整版看日志」判别法）。Edge CDP **13 项全 PASS**，4 个 JS/MJS 语法通过，Rust 未改。
 
 **用户侧剩余动作**：重新推送一次 → CI 重构建 → 重新下载 exe；在此之前可用零下载改键法先恢复 Q / R 的可感知反馈。阶段化推进继续，停在阶段 17 第 3 步提问。
+
+## 阶段 18 · 「下载不了 lol-cd-tracker-exe」定位（2026-12-21）
+
+三类原因已用公开 API 实测钉死：① **远程 `main` 仍停在 `dece078`**（本地已到 `cc6878f`），阶段 15/16/17 的代码从未推送，云端 `actions/runs` 总数只有 1（12-04 那次，commit `dece078`），因此**根本不存在含新改动的新 exe**；② 旧 `打开下载页.bat` 把 run id `47336837917` **写死**，即使推送成功产出新 run 也会把用户带回第一次构建页；③ GitHub 强制要求登录才能下载 Actions artifact——匿名请求 `archive_download_url` 返回 **401 Unauthorized**，网页直链 `/suites/.../artifacts/...` 返回 404 且下发 `logged_in=no` cookie，故预览面板 / 未登录浏览器必然「点不动」。旧 artifact 本身未过期（1,596,430 字节，2027-03-04 到期），仓库为 public、workflow 为 active，均非故障点。
+
+落地修复：新增 `open-download.ps1`（匿名只读查询最新 run + artifact 状态，成功且有未过期产物时打开**直链**触发下载，失败/运行中/过期则打开状态页并给出中文可读的下一步提示），`打开下载页.bat` 改为调用该脚本，不再写死编号；`PUSH-GUIDE.md` 第 5 步改用新助手、补登录警告与两条排查条目。本机 `--check` 验证：`#1 / success / dece078`、`lol-cd-tracker-exe / 1,596,430 bytes / expired=False`、直链正确。**未改 Rust、未改 dist**，不影响 CI 编译。
+
+**用户侧剩余动作**：双击 `一键推送.bat`（需 `ghp_` 令牌）→ 等构建变绿 → 在已登录 GitHub 的浏览器里双击 `打开下载页.bat`。
